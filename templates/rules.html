@@ -36,6 +36,7 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 {% endfor %}
 </div>
 {% include 'components.html' %}
+{% include "cost_form.html" %}
 <button name="action" value="preview">{{'معاينة' if ar else 'Preview'}}</button>
 <button name="action" value="save">{{'حفظ المسودة' if ar else 'Save draft'}}</button>
 <a href="?lang={{lang}}">{{'مسودة جديدة' if ar else 'New draft'}}</a>
@@ -65,7 +66,7 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 <td dir="ltr">{{panel.blank_length/10}} × {{panel.blank_depth/10}}</td><td dir="ltr">{{panel.formula}}</td></tr>
 {% endfor %}
 </table>
-{% if result.schema==2 %}
+{% if result.schema>=2 %}
 <p>{{'B تراجع الظهر، G الخلوص، N عدد الأبواب. الظهر والأبواب خارج عمق الهيكل ولا يشملان شريط الحواف.' if ar else 'B back margin, G gap, N door count. Back and doors are outside the carcass depth and exclude tape.'}}</p>
 {% for k,b in result.materials.items() %}
 <p>{{parts[k][i]}} · {{b['name_'+lang]}} #{{b.id}} · {{b.length_mm}} × {{b.width_mm}} × {{b.thickness_mm}} mm</p>
@@ -80,6 +81,7 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 
 <p>{{'إجمالي شريط الحافة الأمامية' if ar else 'Total front edge tape'}} · {{result.tape/10}} mm</p>
 <small>{{'W العرض، H الارتفاع، S سُمك الجانب، T سُمك السقف. نخصم شريط الحافة من العمق ونضيف السماحية لكل طرف.' if ar else 'W width, H height, S side thickness, T top thickness. Subtract front tape from depth and add trim at both ends of each dimension.'}}</small>
+{% if result.cost %}{% include "cost_result.html" %}{% endif %}
 </section>
 {% endif %}
 <section>

@@ -176,6 +176,8 @@ class Interface(unittest.TestCase):
             click(loc('a[href^="/rules?"]'))
             editor = loc("#editor")
             names(editor, "Carcass")
+            editor.locator("[name=cost_cut]").select_option("1")
+            editor.locator("[name=kerf]").fill("3")
             editor.locator("select[name=joint]").select_option("between")
             for k, v in dict(
                 doors=2,
@@ -207,6 +209,9 @@ class Interface(unittest.TestCase):
             expect(loc("#result")).to_contain_text("964.0 × 600.0")
             click(loc("button[value=save]"))
             click(loc("button[value=publish]"))
+            expect(loc("#cost-total")).to_have_text("362.00")
+            expect(loc("#unpriced")).to_be_visible()
+            expect(loc("#cost-lines")).to_contain_text("Cut2")
             expect(loc("#result")).to_contain_text("968.0 × 603.0")
             for value in ["1996.0 × 497.0", "1998.0 × 998.0", "Birch"]:
                 expect(loc("#result")).to_contain_text(value)

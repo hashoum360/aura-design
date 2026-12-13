@@ -490,6 +490,94 @@ class AuraDesignTests(unittest.TestCase):
         )
         self.assertIn(b"964.0", self.client.get("/rules?revision=1").data)
 
+    def test_stock_kerf_and_grain(self):
+        from costing import pack
+
+        board = dict(length_mm=100, width_mm=50, grain=1)
+        pair = [(500, 500)] * 2
+        self.assertEqual(pack(board, pair, 0), (1, 500000, 500000))
+        self.assertEqual(pack(board, pair, 1)[0], 2)
+        with self.assertRaises(ValueError):
+            pack(board, [(500, 1000)], 0)
+        board["grain"] = 0
+        self.assertEqual(pack(board, [(500, 1000)], 0)[0], 1)
+        self.assertEqual(pack(board, [(495, 500)] * 2, 10)[0], 1)
+
+    def test_full_cost_and_repricing(self):
+        import json
+
+        # All four blanks fit on one sheet. Include tape and a cutting service.
+        names = dict(name_ar="اختبار", name_en="Test")
+        self.post(
+            "/",
+            dict(
+                names,
+                category="board",
+                unit="sheet",
+                price="250",
+                length_mm="4000",
+                width_mm="1500",
+                thickness_mm="18",
+            ),
+        )
+        self.post("/", dict(names, category="edge", unit="m", price="1.25"))
+        self.post("/operations", dict(names, kind="service", unit="piece", price="3"))
+        data = dict(
+            self.fixture,
+            rail="18",
+            side_id="1",
+            rail_id="1",
+            cost_tape="2",
+            cost_cut="1",
+            kerf="3",
+        )
+        self.assertEqual(self.post("/rules", data).status_code, 302)
+        with site.connect() as c:
+            cost = json.loads(c.execute("SELECT draft FROM rule_sets").fetchone()[0])[
+                "cost"
+            ]
+        self.assertEqual(cost["missing"], [])
+        self.assertEqual([line["amount"] for line in cost["lines"]], [25000, 741, 1200])
+        self.assertEqual(cost["total"], 26941)
+        publish = dict(action="publish", draft="1", generation="1")
+        self.assertEqual(self.post("/rules", publish).status_code, 302)
+        self.post(
+            "/operations", dict(names, kind="service", unit="piece", price="4", id="1")
+        )
+        self.assertEqual(
+            self.post("/rules", dict(publish, generation="2")).status_code, 409
+        )
+        self.assertIn(b"269.41", self.client.get("/rules?revision=1").data)
+        self.assertIn(b"273.41", self.post("/rules", dict(data, action="preview")).data)
+        self.assertEqual(self.count("service_price_history"), 2)
+
+    def test_binding_rejection(self):
+        names = dict(name_ar="اختبار", name_en="Test")
+        self.post("/operations", dict(names, kind="supplier"))
+        self.post(
+            "/",
+            dict(names, category="hardware", unit="piece", price="10", supplier_id="1"),
+        )
+        for binding in [dict(cost_hinges="1"), dict(cost_tape="1"), dict(cost_cut="1")]:
+            self.assertEqual(
+                self.post("/rules", dict(self.fixture, **binding)).status_code, 200
+            )
+        data = dict(self.fixture, corners="2", cost_brackets="1")
+        self.assertIn(b"80.00", self.post("/rules", dict(data, action="preview")).data)
+        self.post("/operations", dict(kind="supplier", id="1", toggle="1"))
+        self.assertEqual(self.post("/rules", data).status_code, 200)
+        self.assertEqual(self.count("rule_sets"), 0)
+
+    def test_linear_rounding_and_optional_services(self):
+        from costing import estimate
+
+        result = dict(panels=[], materials={}, totals=dict(lighting=5000), tape=0)
+        line = dict(id=1, price_minor=1)
+        cost = estimate(result, dict(cost_lighting="1"), dict(lighting={"1": line}), 0)
+        self.assertEqual(cost["total"], 1)
+        self.assertEqual(cost["missing"], [])
+        self.assertEqual(estimate(result, {}, {}, 0)["missing"], ["lighting"])
+
 
 if __name__ == "__main__":
     unittest.main()

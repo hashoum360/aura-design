@@ -1,0 +1,19 @@
+{% set cost=result.cost %}
+<h2>{{'تقدير التكلفة المباشرة' if ar else 'Direct cost estimate'}}</h2>
+<p>{{'عرض القطع' if ar else 'Kerf'}} {{cost.kerf/10}} mm · {{'توزيع تقديري للألواح، والخدمات المختارة فقط. لا يشمل الربح أو الضرائب.' if ar else 'Estimated sheet layout and selected services only. Excludes profit and taxes.'}}</p>
+{% if cost.missing %}
+<p id="unpriced"><strong>{{'بنود غير مسعّرة' if ar else 'Unpriced items'}}</strong> ·
+{% for key in cost.missing %}{{parts[key][i] if key in parts else bindings[key][0][i]}}{{' · ' if not loop.last}}{% endfor %}
+</p>
+{% endif %}
+{% if cost.lines %}
+<table id="cost-lines">
+<tr>{% for a,e in [('البند','Item'),('الكمية','Quantity'),('سعر الوحدة','Unit price'),('القيمة','Amount')] %}<th>{{a if ar else e}}</th>{% endfor %}</tr>
+{% for row in cost.lines %}
+<tr><td>{{bindings[row.key][0][i] if row.key!='stock' else ('ألواح' if ar else 'Stock')}} · {{row.item['name_'+lang]}} #{{row.item.id}}
+{% if row.key=='stock' %}<br><small>{{row.pieces}} {{'قطعة' if ar else 'blanks'}} · {{'%.3f'|format(row.used/100000000)}} / {{'%.3f'|format(row.purchased/100000000)}} m² · {{'استغلال' if ar else 'utilization'}} {{'%.1f'|format(100*row.used/row.purchased)}}%</small>{% endif %}
+</td><td>{{row.qty}} {{units[row.unit][i]}}</td><td>{{money(row.item.price_minor)}}</td><td>{{money(row.amount)}}</td></tr>
+{% endfor %}
+</table>
+<h3>{{('مجموع البنود المسعّرة فقط' if ar else 'Priced subtotal only') if cost.missing else ('إجمالي التكلفة المباشرة المقدرة' if ar else 'Estimated direct total')}} · <b id="cost-total">{{money(cost.total)}}</b> EGP</h3>
+{% endif %}
