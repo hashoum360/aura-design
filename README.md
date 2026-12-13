@@ -1,6 +1,6 @@
 # Aura Design & Costing
 
-Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This development branch contains v0.5.0-alpha.3 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
+Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.4 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
 
 ## Start on Linux
 

@@ -69,3 +69,17 @@ On /rules, select boards for the calculated panels and enter kerf in mm. A blank
 A fixture with four blanks on one 4000 × 1500 mm sheet at EGP 250, 5.928 m of tape at EGP 1.25/m, and four cutting charges at EGP 3 yields EGP 269.41. Changing the charge to EGP 4 gives a new preview of EGP 273.41 while the prior publication stays at EGP 269.41. These values are test data.
 
 Local checks passed for 23 backend cases, both Chromium languages and the direct and staged database upgrades. Cases include grain rotation, kerf boundaries, shared sheets, missing bindings, unit mismatch, inactive suppliers, half-piastre rounding, service repricing, history and rejection of stale publication. Verify an actual cutting layout and supplier terms before purchasing.
+
+## 0.5.0-alpha.4 · layout selection and pre-tax selling prices
+
+For each board ID, compare descending area and descending longest side with two perpendicular splitting directions. Select the trial requiring the fewest whole sheets. The previous strategy remains among the candidates. Each trial respects grain and kerf. This is a heuristic estimate, without a guarantee of optimality or an executable cut diagram.
+
+Under Expenses and selling price, enter fixed additional transport and other expenses in EGP for one wardrobe. Blank amounts are zero. Avoid duplicating costs already covered by selected services. The base equals direct cost plus both extras. Omit the method and percentage together to show cost only. Unpriced modeled components block both the combined total and selling price. Unselected services remain excluded.
+
+- Markup uses profit divided by cost. Selling price equals base × (1 + rate / 100).
+- Margin uses profit divided by sales. Selling price equals base / (1 − rate / 100). Margin must be below 100%.
+- Enter nonnegative amounts and percentages with up to two decimal places. Integer piastres and basis points avoid binary floating-point errors. Round profit half up once to the nearest piastre. Tax is excluded.
+
+Published schema 4 snapshots keep the inputs and calculated amounts together. Earlier revisions retain historical totals and layouts. Edit a draft and recalculate to use the new pricing and sheet selection.
+
+Verified locally with 26 backend tests, both migration paths and two Chromium flows. A bilingual fixture uses EGP 250 direct cost, 30 transport and 20 expenses. At 20% markup the selling price is EGP 360. At 20% margin it is EGP 375, with EGP 75 profit. Browser checks include publication and suppression of incomplete prices.

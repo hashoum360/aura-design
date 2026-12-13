@@ -278,7 +278,8 @@ def install(app, connect, language):
                     result = extend(form, evaluate(form), boards)
                     kerf = tenths(form.get("kerf") or "0")
                     result["cost"] = costing.estimate(result, form, available, kerf)
-                    result["schema"] = 3
+                    result["pricing"] = costing.pricing(result["cost"], form)
+                    result["schema"] = 4
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
@@ -301,6 +302,13 @@ def install(app, connect, language):
                         return redirect(
                             url_for("rules_page", lang=lang, draft=draft_id)
                         )
+                except costing.InvalidPrice:
+                    result = None
+                    error = (
+                        "أدخل مبالغ موجبة أو صفرًا وحدد طريقة الربح والنسبة. هامش البيع أقل من 100٪."
+                        if ar
+                        else "Use nonnegative amounts and select both method and rate. Margin must be below 100%."
+                    )
                 except costing.InvalidBinding:
                     result = None
                     error = (
@@ -336,6 +344,7 @@ def install(app, connect, language):
                 values = dict(row)
             if result and not form:
                 values.update(result.get("options", {}))
+                values.update(result.get("pricing", {}).get("inputs", {}))
                 if "cost" in result:
                     cost = result["cost"]
                     values["kerf"] = cost["kerf"] / 10

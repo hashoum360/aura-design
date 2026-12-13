@@ -1,6 +1,7 @@
 """Direct cost estimates. Dimensions in tenths of mm, money in piastres."""
 
 from collections import defaultdict
+import re
 
 # label, source, required unit
 BINDINGS = {
@@ -52,11 +53,21 @@ def choices(c):
 
 
 def pack(board, blanks, kerf):
-    """First fit by descending area. Split each free rectangle into disjoint strips."""
+    """Keep the least sheet count across two sort orders and both split axes."""
+    area_order = sorted(blanks, key=lambda p: p[0] * p[1], reverse=True)
+    long_order = sorted(area_order, key=max, reverse=True)
+    return min(
+        _trial(board, order, kerf, vertical)
+        for order in (area_order, long_order)
+        for vertical in (False, True)
+    )
+
+
+def _trial(board, blanks, kerf, vertical):
     length, width = board["length_mm"] * 10, board["width_mm"] * 10
     free = []
     sheets = area = 0
-    for a, b in sorted(blanks, key=lambda p: p[0] * p[1], reverse=True):
+    for a, b in blanks:
         orientations = [(a, b)] if board["grain"] else [(a, b), (b, a)]
         fit = next(
             (
@@ -82,11 +93,11 @@ def pack(board, blanks, kerf):
             free.append((length, width))
         index, x, y = fit
         l, w = free.pop(index)
-        # Cut across the width, then split the length of the resulting strip.
+        # Keep the two remnants disjoint and deduct kerf on each split.
         if w - y > kerf:
-            free.append((l, w - y - kerf))
+            free.append((x if vertical else l, w - y - kerf))
         if l - x > kerf:
-            free.append((l - x - kerf, y))
+            free.append((l - x - kerf, w if vertical else y))
         area += x * y
     return sheets, area, length * width * sheets
 
@@ -163,3 +174,35 @@ def valid(result, available):
         available[key].get(str(item["id"])) == item
         for key, item in result.get("cost", {}).get("selected", {}).items()
     )
+
+
+class InvalidPrice(ValueError):
+    pass
+
+
+def hundredths(raw):
+    if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", raw):
+        raise InvalidPrice
+    whole, _, fraction = raw.partition(".")
+    return int(whole) * 100 + int(fraction.ljust(2, "0"))
+
+
+def pricing(cost, form):
+    """Calculate a pre-tax selling price with one final half-up rounding."""
+    inputs = {k: form.get(k, "") for k in ("transport", "expenses", "method", "rate")}
+    fees = [hundredths(inputs[k] or "0") for k in ("transport", "expenses")]
+    mode = inputs["method"]
+    result = dict(inputs=inputs, transport=fees[0], expenses=fees[1])
+    if mode or inputs["rate"]:
+        rate = hundredths(inputs["rate"])
+        if mode not in ("margin", "markup") or (mode == "margin" and rate >= 10000):
+            raise InvalidPrice
+    if cost["missing"]:
+        return result
+    base = cost["total"] + sum(fees)
+    result["base"] = base
+    if mode:
+        denominator = 10000 - rate if mode == "margin" else 10000
+        profit = (base * rate + denominator // 2) // denominator
+        result.update(profit=profit, sale=base + profit)
+    return result

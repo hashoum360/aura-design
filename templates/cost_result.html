@@ -17,3 +17,19 @@
 </table>
 <h3>{{('مجموع البنود المسعّرة فقط' if ar else 'Priced subtotal only') if cost.missing else ('إجمالي التكلفة المباشرة المقدرة' if ar else 'Estimated direct total')}} · <b id="cost-total">{{money(cost.total)}}</b> EGP</h3>
 {% endif %}
+{% if result.pricing %}
+{% set price=result.pricing %}
+<p>{{'النقل' if ar else 'Transport'}} · {{money(price.transport)}} EGP &nbsp; {{'مصروفات أخرى' if ar else 'Other expenses'}} · {{money(price.expenses)}} EGP</p>
+{% if price.inputs.method %}
+<p>{{('هامش من سعر البيع' if ar else 'Margin on selling price') if price.inputs.method=='margin' else ('إضافة على التكلفة' if ar else 'Markup on cost')}} · {{price.inputs.rate}}%</p>
+{% endif %}
+{% if cost.missing %}
+<p id="price-blocked">{{'أكمل تسعير البنود الناقصة لحساب التكلفة الكلية وسعر البيع.' if ar else 'Price the missing items to calculate total cost and selling price.'}}</p>
+{% else %}
+<h3>{{'التكلفة الكلية' if ar else 'Total cost'}} · <b id="all-cost">{{money(price.base)}}</b> EGP</h3>
+{% if price.sale is defined %}
+<p>{{'الربح' if ar else 'Profit'}} · <b id="profit">{{money(price.profit)}}</b> EGP</p>
+<h2>{{'سعر البيع قبل الضريبة' if ar else 'Selling price before tax'}} · <b id="sale">{{money(price.sale)}}</b> EGP</h2>
+{% endif %}
+{% endif %}
+{% endif %}

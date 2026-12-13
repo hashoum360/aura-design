@@ -578,6 +578,48 @@ class AuraDesignTests(unittest.TestCase):
         self.assertEqual(cost["missing"], [])
         self.assertEqual(estimate(result, {}, {}, 0)["missing"], ["lighting"])
 
+    def test_compare_sheet_layouts(self):
+        from costing import pack, _trial
+
+        board = dict(length_mm=10, width_mm=10, grain=1)
+        blanks = [(30, 50), (20, 60), (20, 20)]
+        self.assertEqual(_trial(board, blanks, 0, False)[0], 2)
+        self.assertEqual(pack(board, blanks, 0), (1, 3100, 10000))
+
+    def test_margin_and_markup(self):
+        from costing import pricing, InvalidPrice
+
+        cost = dict(total=25000, missing=[])
+        data = dict(transport="30", expenses="20", rate="20")
+        self.assertEqual(pricing(cost, dict(data, method="margin"))["sale"], 37500)
+        self.assertEqual(pricing(cost, dict(data, method="markup"))["sale"], 36000)
+        self.assertEqual(pricing(cost, {})["base"], 25000)
+        self.assertNotIn("sale", pricing(cost, {}))
+        self.assertNotIn(
+            "sale", pricing(dict(cost, missing=["door"]), dict(data, method="margin"))
+        )
+        self.assertEqual(
+            pricing(dict(cost, total=1), dict(method="markup", rate="50"))["profit"], 1
+        )
+        for form in [
+            data,
+            dict(method="margin", rate="100"),
+            dict(method="markup"),
+            dict(expenses="-1"),
+            dict(transport="2.001"),
+            dict(method="other", rate="0"),
+        ]:
+            with self.assertRaises(InvalidPrice):
+                pricing(cost, form)
+
+    def test_bad_margin_preserves_form(self):
+        response = self.post(
+            "/rules", dict(self.fixture, method="margin", rate="100", expenses="10.50")
+        )
+        self.assertIn(b'role="alert"', response.data)
+        self.assertIn(b'value="10.50"', response.data)
+        self.assertEqual(self.count("rule_sets"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
