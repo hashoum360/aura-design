@@ -83,3 +83,15 @@ Under Expenses and selling price, enter fixed additional transport and other exp
 Published schema 4 snapshots keep the inputs and calculated amounts together. Earlier revisions retain historical totals and layouts. Edit a draft and recalculate to use the new pricing and sheet selection.
 
 Verified locally with 26 backend tests, both migration paths and two Chromium flows. A bilingual fixture uses EGP 250 direct cost, 30 transport and 20 expenses. At 20% markup the selling price is EGP 360. At 20% margin it is EGP 375, with EGP 75 profit. Browser checks include publication and suppression of incomplete prices.
+
+## 0.5.0-alpha.5 · workshop layouts and customer exports
+
+Open a published revision on /rules. Select the interface language before downloading. Documents require a signed-in account. No export sends a file to a third party.
+
+- **Sheet layouts** opens a printable workshop page. Each sheet has a scaled drawing and numbered rows. Its coordinates and rotation come from the same winning trial as the stock charge. The origin is the upper left, including on Arabic pages. X increases to the right and Y downward. Fixed grain follows X. Numbers restart on each sheet. Match by stock ID, sheet number and piece number together.
+- **Cut list CSV** uses UTF-8 with a byte order mark. Each blank has a row with position, oriented dimensions including trim, thickness, rotation, fixed grain flag and kerf. Use the stock ID to identify material. Check the physical sheet, saw allowances and actual cutting order before use. The layout is an estimate and does not encode a machine toolpath.
+- **Customer quotation PDF** uses the published ID and date, wardrobe dimensions, quantity, doors, back and pre-tax EGP selling price. It deliberately omits editable internal names, supplier data, rates, costs, profit and margin. It requires a complete selling price. It does not establish delivery, payment or tax terms.
+
+Schema 5 stores placements inside stock lines. Only fully board-linked schema 5 revisions expose workshop files. Re-save and publish a draft to generate new layouts for older designs after checking current prices. Eligible older selling-price snapshots can still generate quotations. No legacy revision is rewritten.
+
+Local verification covered 29 backend tests, both migration paths and two Chromium language flows. Tests checked boundaries, kerf separation, orientation, missing data, login, downloaded CSV and PDF files, redaction, and preservation of published prices after repricing. Sample Arabic and English PDF pages were visually reviewed.

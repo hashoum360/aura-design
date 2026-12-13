@@ -620,6 +620,116 @@ class AuraDesignTests(unittest.TestCase):
         self.assertIn(b'value="10.50"', response.data)
         self.assertEqual(self.count("rule_sets"), 0)
 
+    def test_layout_bounds_and_spacing(self):
+        from costing import pack
+        from itertools import combinations
+
+        for fixed in (0, 1):
+            layout = []
+            blanks = [(420, 300, "side"), (370, 500, "rail"), (300, 260, "door")] * 5
+            count, used, _ = pack(
+                dict(length_mm=100, width_mm=65, grain=fixed), blanks, 20, layout
+            )
+            self.assertEqual(len(layout), count)
+            self.assertEqual(sum(map(len, layout)), len(blanks))
+            self.assertEqual(
+                sum(p["w"] * p["h"] for sheet in layout for p in sheet), used
+            )
+            for sheet in layout:
+                for p in sheet:
+                    self.assertGreaterEqual(min(p["x"], p["y"]), 0)
+                    self.assertLessEqual(p["x"] + p["w"], 1000)
+                    self.assertLessEqual(p["y"] + p["h"], 650)
+                    if fixed:
+                        self.assertFalse(p["rotated"])
+                for a, b in combinations(sheet, 2):
+                    self.assertTrue(
+                        any(
+                            x[pos] + x[size] + 20 <= y[pos]
+                            for x, y in [(a, b), (b, a)]
+                            for pos, size in [("x", "w"), ("y", "h")]
+                        )
+                    )
+        pack(
+            dict(length_mm=100, width_mm=65, grain=0), [(600, 900, "side")], 20, layout
+        )
+        self.assertTrue(layout[0][0]["rotated"])
+
+    def test_export_guards(self):
+        self.post("/rules", self.fixture)
+        self.post("/rules", dict(action="publish", draft="1", generation="1"))
+        for kind in ("quote.pdf", "workshop", "cuts.csv"):
+            path = "/revisions/1/" + kind
+            self.assertEqual(site.app.test_client().get(path).status_code, 302)
+            self.assertEqual(self.client.get(path).status_code, 409)
+            self.assertEqual(self.client.get("/revisions/2/" + kind).status_code, 404)
+
+    def test_published_exports(self):
+        import csv, subprocess
+
+        board = dict(
+            name_ar="خاص",
+            name_en="PRIVATEBOARD",
+            category="board",
+            unit="sheet",
+            length_mm="4000",
+            width_mm="1500",
+            thickness_mm="18",
+            price="253.86",
+        )
+        self.post("/", board)
+        data = dict(
+            self.fixture,
+            name_en="PRIVATE NOTES",
+            edge="0",
+            name_ar="SECRET",
+            side_id="1",
+            rail_id="1",
+            rail="18",
+            method="markup",
+            rate="50",
+            expenses="10.14",
+        )
+        self.assertEqual(self.post("/rules", data).status_code, 302)
+        self.post("/rules", dict(action="publish", draft="1", generation="1"))
+        self.post("/", dict(board, id="1", price="900"))
+        for lang in ("ar", "en"):
+            base = "/revisions/1/"
+            response = self.client.get(base + "quote.pdf?lang=" + lang)
+            self.assertEqual(response.mimetype, "application/pdf")
+            self.assertIn("no-store", response.headers["Cache-Control"])
+            output = subprocess.run(
+                ["pdftotext", "-", "-"],
+                input=response.data,
+                stdout=subprocess.PIPE,
+                check=True,
+            ).stdout.decode()
+            self.assertIn("396.00", output)
+            for private in (
+                "PRIVATE",
+                "SECRET",
+                "253.86",
+                "10.14",
+                "132.00",
+                "900.00",
+                "264.00",
+                "markup",
+            ):
+                self.assertNotIn(private, output)
+            csv_data = self.client.get(base + "cuts.csv?lang=" + lang).data.decode(
+                "utf-8-sig"
+            )
+            rows = list(csv.reader(csv_data.splitlines()))
+            self.assertEqual(len(rows), 5)
+            self.assertEqual([r[2] for r in rows[1:]], ["1", "2", "3", "4"])
+            self.assertNotIn("PRIVATE", csv_data)
+            self.assertEqual(
+                self.client.get(base + "workshop?lang=" + lang).data.count(
+                    b'class="blank"'
+                ),
+                4,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

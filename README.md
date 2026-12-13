@@ -1,8 +1,10 @@
 # Aura Design & Costing
 
-Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.4 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
+Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.5 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
 
 ## Start on Linux
+
+Install Pango and DejaVu Sans for bilingual PDF generation. Poppler supplies pdftotext for the regression suite. On Ubuntu run `sudo apt-get install fonts-dejavu-core libpango-1.0-0 libpangoft2-1.0-0 poppler-utils` and install the updated Python requirements below.
 
 Use Python 3.10 or 3.12. **Before importing the app or running any Flask command on an existing installation**, stop all writers and make a separate SQLite backup of the original. Startup automatically migrates the selected file. To rehearse the upgrade, set AURA_DB to the absolute path of a disposable copy.
 

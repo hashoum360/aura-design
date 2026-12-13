@@ -56,6 +56,19 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 <section id="result">
 {% if revision %}<h2>{{result['name_'+lang]}} · #{{revision.revision}}</h2>
 <p>{{revision.author}} · {{revision.created}} UTC</p>{% endif %}
+{% if revision %}
+<nav>
+{% if result.pricing and result.pricing.sale is defined and not result.cost.missing %}
+<a id="quote" href="/revisions/{{revision.id}}/quote.pdf?lang={{lang}}">{{'عرض سعر للعميل' if ar else 'Customer quotation'}} PDF</a>
+{% endif %}
+{% if result.schema>=5 and result.materials|length==result.panels|length %}
+<a id="workshop" href="/revisions/{{revision.id}}/workshop?lang={{lang}}">{{'مخططات التقطيع' if ar else 'Sheet layouts'}}</a>
+<a id="csv" href="/revisions/{{revision.id}}/cuts.csv?lang={{lang}}">{{'قائمة القطع' if ar else 'Cut list'}} CSV</a>
+{% else %}
+<p>{{'لإتاحة المخططات، اربط كل الألواح واحفظ مسودة وانشر نسخة جديدة.' if ar else 'For layouts, link every board, save the draft and publish a new revision.'}}</p>
+{% endif %}
+</nav>
+{% endif %}
 <strong>{{joints[result.joint][i]}}</strong>
 <p>{% for k,v in result.inputs.items() %}{{fields[k][i]}} {{v/10}} · {% endfor %}</p>
 <table>

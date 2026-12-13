@@ -2,6 +2,7 @@
 
 import json
 import costing
+import documents
 import re
 from flask import abort, g, redirect, render_template, request, url_for
 
@@ -223,6 +224,8 @@ def extend(data, result, boards):
 
 
 def install(app, connect, language):
+    documents.install(app, connect, language, PARTS)
+
     @app.route("/rules", methods=["GET", "POST"])
     def rules_page():
         lang = language()
@@ -279,7 +282,7 @@ def install(app, connect, language):
                     kerf = tenths(form.get("kerf") or "0")
                     result["cost"] = costing.estimate(result, form, available, kerf)
                     result["pricing"] = costing.pricing(result["cost"], form)
-                    result["schema"] = 4
+                    result["schema"] = 5
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
