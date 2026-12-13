@@ -16,7 +16,7 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 <a href="/?lang={{lang}}">{{'الخامات' if ar else 'Materials'}}</a>
 <a href="?lang={{'en' if ar else 'ar'}}&draft={{draft_id}}{% if revision %}&revision={{revision.id}}{% endif %}">{{'English' if ar else 'العربية'}}</a>
 <h1>{{'تجميع هيكل الخزانة' if ar else 'Wardrobe carcass assembly'}}</h1>
-<p>{{'معاينة تجريبية بالملليمتر، دون ظهر أو أبواب. راجع المقاسات قبل التصنيع.' if ar else 'Experimental preview in mm, excluding back and doors. Verify before fabrication.'}}</p>
+<p>{{'معاينة تجريبية بالملليمتر. راجع المقاسات قبل التصنيع.' if ar else 'Experimental preview in mm. Verify before fabrication.'}}</p>
 {% if writer and not revision %}
 <section>
 {% if error %}<p role="alert">{{error}}</p>{% endif %}
@@ -35,11 +35,12 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 <label>{{n[i]}}<input name="{{k}}" inputmode="decimal" required type="number" min="{{0 if k in ['edge','trim'] else 0.1}}" step="0.1" value="{{values.get(k,'')}}"></label>
 {% endfor %}
 </div>
+{% include 'components.html' %}
 <button name="action" value="preview">{{'معاينة' if ar else 'Preview'}}</button>
 <button name="action" value="save">{{'حفظ المسودة' if ar else 'Save draft'}}</button>
 <a href="?lang={{lang}}">{{'مسودة جديدة' if ar else 'New draft'}}</a>
 </form>
-{% if admin and draft_id and not request.form %}
+{% if admin and draft_id and not request.form and not stale %}
 <form method="post" action="/rules">
 <input type="hidden" name="lang" value="{{lang}}">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
@@ -59,11 +60,24 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 <table>
 <tr>{% for a,e in [('القطعة','Part'),('العدد','Qty'),('السُمك','Thickness'),('النهائي','Finished'),('القطع','Blank'),('المعادلة','Formula')] %}<th>{{a if ar else e}}</th>{% endfor %}</tr>
 {% for panel in result.panels %}
-<tr><td>{{[('الجوانب','Sides'),('السقف والقاعدة','Top and bottom')][loop.index0][i]}}</td><td>2</td><td>{{panel.thickness/10}}</td>
+<tr><td>{{parts[panel.part|default(['side','rail'][loop.index0])][i]}}</td><td>{{panel.qty|default(2)}}</td><td>{{panel.thickness/10}}</td>
 <td dir="ltr">{{panel.length/10}} × {{panel.depth/10}}</td>
 <td dir="ltr">{{panel.blank_length/10}} × {{panel.blank_depth/10}}</td><td dir="ltr">{{panel.formula}}</td></tr>
 {% endfor %}
 </table>
+{% if result.schema==2 %}
+<p>{{'B تراجع الظهر، G الخلوص، N عدد الأبواب. الظهر والأبواب خارج عمق الهيكل ولا يشملان شريط الحواف.' if ar else 'B back margin, G gap, N door count. Back and doors are outside the carcass depth and exclude tape.'}}</p>
+{% for k,b in result.materials.items() %}
+<p>{{parts[k][i]}} · {{b['name_'+lang]}} #{{b.id}} · {{b.length_mm}} × {{b.width_mm}} × {{b.thickness_mm}} mm</p>
+{% endfor %}
+{% for k,label in [('hinges',('المفصلات','Hinges')),('brackets',('زوايا التجميع','Brackets')),('lighting',('إجمالي طول الإضاءة','Total lighting length'))] %}
+{% if k in result.totals %}<p id="{{k}}">{{label[i]}} · <b>{{result.totals[k]/10 if k=='lighting' else result.totals[k]}}</b> {{'mm' if k=='lighting' else ('قطعة' if ar else 'pcs')}}</p>{% endif %}
+{% endfor %}
+{% if result.options %}<details><summary>{{'تفاصيل الحساب' if ar else 'Calculation inputs'}}</summary>
+{% for k,v in result.options.items() %}<p>{{options[k][i]}} · {{v}}</p>{% endfor %}
+</details>{% endif %}
+{% endif %}
+
 <p>{{'إجمالي شريط الحافة الأمامية' if ar else 'Total front edge tape'}} · {{result.tape/10}} mm</p>
 <small>{{'W العرض، H الارتفاع، S سُمك الجانب، T سُمك السقف. نخصم شريط الحافة من العمق ونضيف السماحية لكل طرف.' if ar else 'W width, H height, S side thickness, T top thickness. Subtract front tape from depth and add trim at both ends of each dimension.'}}</small>
 </section>

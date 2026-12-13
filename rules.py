@@ -78,6 +78,149 @@ def evaluate(data):
     )
 
 
+OPTIONS = {
+    "back_thickness": ("سمك الظهر الخارجي", "Applied back thickness"),
+    "back_inset": ("تراجع الظهر من كل طرف", "Back margin per edge"),
+    "doors": ("عدد الأبواب الخارجية", "Overlay door count"),
+    "door_thickness": ("سمك الباب", "Door thickness"),
+    "gap": ("الخلوص المحيطي وبين الأبواب", "Perimeter and inter-door gap"),
+    "threshold": ("حد ارتفاع الباب للمفصلات", "Hinge height threshold"),
+    "low": ("مفصلات لكل باب حتى الحد", "Hinges per door up to threshold"),
+    "high": ("مفصلات لكل باب فوق الحد", "Hinges per door above threshold"),
+    "corners": (
+        "زوايا لكل ركن من الأركان الأربعة",
+        "Brackets per corner, four corners",
+    ),
+    "lights": ("عدد مسارات الإضاءة الأفقية", "Horizontal lighting runs"),
+    "offset": ("تراجع الإضاءة من كل طرف", "Lighting setback at each end"),
+}
+COUNTS = {"doors", "low", "high", "corners", "lights"}
+PARTS = {
+    "side": ("الجوانب", "Sides"),
+    "rail": ("السقف والقاعدة", "Top and bottom"),
+    "back": ("الظهر", "Back"),
+    "door": ("الأبواب", "Doors"),
+}
+
+
+def catalog(c):
+    return {
+        str(row["id"]): dict(row)
+        for row in c.execute(
+            """
+        SELECT m.id,m.name_ar,m.name_en,m.unit,m.category,m.thickness_mm,
+               m.length_mm,m.width_mm,m.grain,m.price_minor
+        FROM materials m JOIN units_of_measure u ON m.unit=u.code
+        JOIN categories k ON k.code=m.category
+        WHERE m.active AND u.active AND k.active AND m.category='board'
+        AND m.length_mm>0 AND m.width_mm>0 AND m.thickness_mm>0 AND m.unit IN ('sheet','sheet_new') ORDER BY m.id"""
+        )
+    }
+
+
+def snapshot_valid(result, boards):
+    return all(
+        boards.get(str(item["id"])) == item
+        for item in result.get("materials", {}).values()
+    )
+
+
+def extend(data, result, boards):
+    v = result["inputs"]
+    w, h, s, d, a = (v[k] for k in ("width", "height", "side", "depth", "trim"))
+    opts = {k: data[k] for k in OPTIONS if data.get(k)}
+
+    def number(key):
+        raw = opts.get(key, "")
+        if key in COUNTS:
+            if not re.fullmatch("[0-9]{1,3}", raw) or int(raw) == 0:
+                raise ValueError
+            return int(raw)
+        return tenths(raw)
+
+    panels = dict(zip(("side", "rail"), result["panels"]))
+    for key, panel in panels.items():
+        panel.update(part=key, qty=2)
+
+    def extra(key, length, width, thickness, qty, formula):
+        if min(length, width, thickness) <= 0 or thickness > 10000:
+            raise ValueError
+        panels[key] = dict(
+            part=key,
+            length=length,
+            depth=width,
+            thickness=thickness,
+            qty=qty,
+            blank_length=length + 2 * a,
+            blank_depth=width + 2 * a,
+            formula=formula,
+        )
+
+    totals = {}
+    if opts.keys() & {"back_thickness", "back_inset"}:
+        inset = number("back_inset")
+        extra(
+            "back",
+            h - 2 * inset,
+            w - 2 * inset,
+            number("back_thickness"),
+            1,
+            "(H − 2B) × (W − 2B)",
+        )
+    if opts.keys() & {"doors", "door_thickness", "gap", "threshold", "low", "high"}:
+        count = number("doors")
+        gap = number("gap")
+        height = h - 2 * gap
+        width, remainder = divmod(w - (count + 1) * gap, count)
+        if remainder:
+            raise ValueError
+        extra(
+            "door",
+            height,
+            width,
+            number("door_thickness"),
+            count,
+            "(H − 2G) × ((W − (N+1)G) / N)",
+        )
+        if opts.keys() & {"threshold", "low", "high"}:
+            limit, low, high = map(number, ("threshold", "low", "high"))
+            if not limit or high < low:
+                raise ValueError
+            totals["hinges"] = count * (low if height <= limit else high)
+    if "corners" in opts:
+        totals["brackets"] = 4 * number("corners")
+    if opts.keys() & {"lights", "offset"}:
+        run = w - 2 * s - 2 * number("offset")
+        if run <= 0:
+            raise ValueError
+        totals["lighting"] = run * number("lights")
+    materials = {}
+    for key in PARTS:
+        code = data.get(key + "_id")
+        if not code:
+            continue
+        board = boards.get(code)
+        if not board or key not in panels:
+            raise ValueError
+        panel = panels[key]
+        length, width = panel["blank_length"], panel["blank_depth"]
+        L, W = board["length_mm"] * 10, board["width_mm"] * 10
+        if board["thickness_mm"] * 10 != panel["thickness"] or not (
+            (length <= L and width <= W)
+            or (not board["grain"] and length <= W and width <= L)
+        ):
+            raise ValueError
+        materials[key] = board
+    result.update(
+        schema=2,
+        options=opts,
+        materials=materials,
+        totals=totals,
+        panels=list(panels.values()),
+    )
+    return result
+
+
 def install(app, connect, language):
     @app.route("/rules", methods=["GET", "POST"])
     def rules_page():
@@ -90,11 +233,13 @@ def install(app, connect, language):
         result = error = revision = None
         values = {}
         with connect() as c:
+            c.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
+            boards = catalog(c)
             if request.method == "POST":
                 action = form.get("action")
                 if not writer or (action == "publish" and not admin):
                     abort(403)
-                c.execute("BEGIN IMMEDIATE")
+
                 if action == "publish":
                     row = c.execute(
                         "SELECT * FROM rule_sets WHERE id=? AND generation=?",
@@ -103,6 +248,11 @@ def install(app, connect, language):
                     if not row:
                         abort(409)
                     payload = json.loads(row["draft"])
+                    if not snapshot_valid(payload, boards):
+                        abort(
+                            409,
+                            "تغيرت الخامة. راجع المسودة واحفظها / Material changed. Review and save the draft again.",
+                        )
                     payload.update(name_ar=row["name_ar"], name_en=row["name_en"])
                     number = c.execute(
                         "SELECT coalesce(max(revision),0)+1 FROM rule_revisions WHERE set_id=?",
@@ -121,7 +271,7 @@ def install(app, connect, language):
                     abort(400)
                 values = form
                 try:
-                    result = evaluate(form)
+                    result = extend(form, evaluate(form), boards)
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
@@ -146,9 +296,9 @@ def install(app, connect, language):
                         )
                 except ValueError:
                     error = (
-                        "راجع الأسماء والمقاسات والخلوص الداخلي"
+                        "راجع مجموعات الحقول والمقاسات وتوافق الألواح. يجب أن يكون عرض الباب دقيقًا لأقرب عُشر مم"
                         if ar
-                        else "Check names, dimensions and internal clearance"
+                        else "Check field groups, dimensions and board fit. Door widths must divide exactly to 0.1 mm."
                     )
             elif request.args.get("revision"):
                 revision = c.execute(
@@ -170,6 +320,13 @@ def install(app, connect, language):
                 result = json.loads(row["draft"])
                 values = dict(row)
             if result and not form:
+                values.update(result.get("options", {}))
+                values.update(
+                    {
+                        k + "_id": str(m["id"])
+                        for k, m in result.get("materials", {}).items()
+                    }
+                )
                 values.update(
                     {k: v / 10 for k, v in result["inputs"].items()},
                     joint=result["joint"],
@@ -191,6 +348,11 @@ def install(app, connect, language):
             writer=writer,
             admin=admin,
             fields=FIELDS,
+            options=OPTIONS,
+            counts=COUNTS,
+            parts=PARTS,
+            boards=boards,
+            stale=bool(result and not revision and not snapshot_valid(result, boards)),
             joints=JOINTS,
             values=values,
             result=result,

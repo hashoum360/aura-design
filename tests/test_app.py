@@ -396,6 +396,100 @@ class AuraDesignTests(unittest.TestCase):
         snapshot(path, site.DB, True)
         self.assertEqual(self.count("rule_revisions"), 1)
 
+    def test_accessories_and_exact_division(self):
+        from rules import extend, evaluate
+
+        data = dict(
+            self.fixture,
+            back_thickness="6",
+            back_inset="1",
+            doors="2",
+            gap="2",
+            door_thickness="18",
+            threshold="1996",
+            low="3",
+            high="4",
+            corners="2",
+            lights="2",
+            offset="10",
+        )
+
+        def calculate(**changes):
+            x = dict(data, **changes)
+            return extend(x, evaluate(x), {})
+
+        result = calculate()
+        self.assertEqual(result["totals"], dict(brackets=8, hinges=6, lighting=18880))
+        self.assertEqual(calculate(threshold="1995.9")["totals"]["hinges"], 8)
+        self.assertEqual(result["panels"][2]["blank_depth"], 10020)
+        self.assertEqual(result["panels"][3]["depth"], 4970)
+        for change in [
+            dict(doors="3"),
+            dict(doors="0"),
+            dict(offset="482"),
+            dict(high="2"),
+            dict(back_inset="500"),
+            dict(door_thickness=""),
+            dict(low=""),
+            dict(gap="1000"),
+        ]:
+            with self.assertRaises(ValueError):
+                calculate(**change)
+
+    def test_board_fit_rotation_and_history(self):
+        board = dict(
+            name_ar="زان",
+            name_en="Beech",
+            unit="sheet_new",
+            category="board",
+            price="100",
+            length_mm="1220",
+            width_mm="2440",
+            thickness_mm="18",
+            grain="on",
+        )
+        self.assertEqual(self.post("/", board).status_code, 302)
+        data = dict(self.fixture, side_id="1")
+        self.assertEqual(self.post("/rules", data).status_code, 200)
+        self.assertEqual(self.count("rule_sets"), 0)
+        with site.connect() as c:
+            c.execute("UPDATE materials SET grain=0")
+        for key in ["rail_id", "back_id", "door_id"]:
+            self.assertEqual(
+                self.post("/rules", dict(self.fixture, **{key: "1"})).status_code, 200
+            )
+        self.assertEqual(self.post("/rules", data).status_code, 302)
+        self.assertEqual(self.count("rule_sets"), 1)
+        publish = dict(action="publish", draft="1", generation="1")
+        self.assertEqual(self.post("/rules", publish).status_code, 302)
+        with site.connect() as c:
+            c.execute("UPDATE materials SET active=0,name_en='Changed'")
+        self.assertEqual(
+            self.post("/rules", dict(publish, generation="2")).status_code, 409
+        )
+        self.assertEqual(self.post("/rules", data).status_code, 200)
+        self.assertEqual(self.count("rule_revisions"), 1)
+        self.assertIn(b"Beech", self.client.get("/rules?lang=en&revision=1").data)
+        self.assertIn(b"Unavailable", self.client.get("/rules?lang=en&draft=1").data)
+
+    def test_alpha_one_payload(self):
+        import json
+        from rules import evaluate
+
+        with site.connect() as c:
+            c.execute(
+                "INSERT INTO rule_sets(name_ar,name_en,draft,generation,author) VALUES('قديم','Old',?,1,'test')",
+                (json.dumps(evaluate(self.fixture)),),
+            )
+        self.assertIn(b"964.0", self.client.get("/rules?draft=1").data)
+        self.assertEqual(
+            self.post(
+                "/rules", dict(action="publish", draft="1", generation="1")
+            ).status_code,
+            302,
+        )
+        self.assertIn(b"964.0", self.client.get("/rules?revision=1").data)
+
 
 if __name__ == "__main__":
     unittest.main()

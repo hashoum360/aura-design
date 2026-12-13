@@ -31,3 +31,22 @@ Dimensions are in mm with one decimal place. The preview treats the two sides as
 For a 1000 × 2000 × 600 mm fixture with 18 mm sides, 20 mm horizontal panels, 1 mm tape and 2 mm trim per end, the between-sides option yields two 964 × 600 mm horizontal panels with blanks of 968 × 603 mm. The four front edges use 5928 mm of tape. Full-width assembly instead gives 1960 mm finished side length.
 
 The alpha stores dimensions and calculated outputs together. It does not yet bind catalog materials, separate reusable parameters from project dimensions, compare versions side by side or implement the remaining back, door, hardware and lighting stages above. It is not a production cut list. Use a private copy when migrating. Restore pre-alpha backups through the matching version before upgrading a copy.
+
+## 0.5.0-alpha.2 · optional components and board links
+
+All new groups in /rules start blank. Fill a complete group to include it. Dimensions use tenths of a millimetre. Inputs describe one rectangular unit without internal dividers. No workshop values are preselected.
+
+| Group | Calculation and limits |
+| --- | --- |
+| Applied back | Subtract the specified margin twice from height and width. The back sits outside the carcass depth. |
+| Equal overlay doors | Finished height is H − 2G. Divide W − (N + 1)G by door count N. Reject nonpositive sizes and uneven tenths instead of rounding. |
+| Hinges | Multiply door count by the lower count at or below the specified finished door height threshold, otherwise by the upper count. Validate against the actual hardware load rating separately. |
+| Brackets | Four corners times the specified quantity per corner. |
+| Lighting | Multiply clear internal width less twice the end setback by the count of horizontal runs. The result is a length, excluding wiring and power supplies. |
+| Blanks | Add trim at both ends of both dimensions. Only the carcass front edges have tape compensation. |
+
+Choose active materials in the Boards category using Board or Sheet units. Each binding checks thickness and individual blank fit. Fixed grain aligns the first dimension with stock length. Rotation is allowed only for unrestricted grain. A snapshot stores the material ID, bilingual names, price in piastres, unit, category, dimensions and grain. A changed or inactive board blocks publication until the draft is reviewed and saved. Published revisions retain their original data. Earlier schema 1 snapshots remain readable.
+
+For the previous fixture, adding a 1 mm back margin gives a 1998 × 998 mm back. Two doors with 2 mm gaps are each 1996 × 497 mm. A threshold of 1996 mm and counts of three and four gives six hinges. Two brackets at each corner gives eight brackets. Two runs set back 10 mm per end require 1888 mm. These numbers are test data only.
+
+Checks cover both languages, partial groups, exact hinge boundaries, invalid division, board orientation, stale drafts, immutable snapshots and earlier payloads. Pending work includes recessed or grooved backs, inset doors, alternative hinge bands, hardware and service catalog links, sheet nesting, costs and workshop verification. Individual blank fit does not establish the number of sheets required.
