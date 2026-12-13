@@ -50,3 +50,36 @@ Choose active materials in the Boards category using Board or Sheet units. Each 
 For the previous fixture, adding a 1 mm back margin gives a 1998 × 998 mm back. Two doors with 2 mm gaps are each 1996 × 497 mm. A threshold of 1996 mm and counts of three and four gives six hinges. Two brackets at each corner gives eight brackets. Two runs set back 10 mm per end require 1888 mm. These numbers are test data only.
 
 Checks cover both languages, partial groups, exact hinge boundaries, invalid division, board orientation, stale drafts, immutable snapshots and earlier payloads. Pending work includes recessed or grooved backs, inset doors, alternative hinge bands, hardware and service catalog links, sheet nesting, costs and workshop verification. Individual blank fit does not establish the number of sheets required.
+
+## 0.5.0-alpha.3 · direct cost estimate
+
+On /rules, select boards for the calculated panels and enter kerf in mm. A blank kerf assumes zero. Bind accessories to the calculated quantities, then choose only the manufacturing services to charge. Preview before saving. Review any unpriced line. A subtotal covers only the linked items. A complete direct total covers the modeled components and selected services, excluding transport, unselected labor, overhead, tax and profit.
+
+### How quantities are calculated
+
+- Group trimmed blanks across parts by board ID. Sort by descending area. Place each into the first fitting free rectangle, trying the entered orientation first. Rotate only for unrestricted grain. Split the free space into two disjoint strips with kerf deducted between adjacent blanks. Open another sheet only if none fits.
+- Charge whole sheets. Utilization is blank area divided by purchased area. It includes trim in the blank area. This deterministic estimate does not optimize nesting, reuse offcuts from other orders, reserve perimeter trim or account for defects.
+- Hinges and brackets use pieces. Tape and lighting use linear metres. Only active items in active categories and units with no supplier or an active supplier can be selected. Choose the correct product manually. Unit compatibility alone cannot establish its suitability.
+- Optional services cover cutting per blank, edging per metre of carcass tape and one assembly set. No automatic conversion between custom units. Unselected services are excluded. Hardware and services use the stable piece, m or set code.
+- Prices use integer piastres. Convert tenths of a millimetre to metres with divisor 10000. Round each line half up once before summing. The application reads rates from the catalog inside the save transaction.
+- Schema 3 stores line items, snapshots, stock consumption and missing bindings in the existing JSON payload. Publication rechecks bindings. After a price change, review and save again. Published amounts stay fixed. Schema 1 and 2 previews have no historical cost estimate. Save a new draft revision to estimate using current prices.
+
+### Verification
+
+A fixture with four blanks on one 4000 × 1500 mm sheet at EGP 250, 5.928 m of tape at EGP 1.25/m, and four cutting charges at EGP 3 yields EGP 269.41. Changing the charge to EGP 4 gives a new preview of EGP 273.41 while the prior publication stays at EGP 269.41. These values are test data.
+
+Local checks passed for 23 backend cases, both Chromium languages and the direct and staged database upgrades. Cases include grain rotation, kerf boundaries, shared sheets, missing bindings, unit mismatch, inactive suppliers, half-piastre rounding, service repricing, history and rejection of stale publication. Verify an actual cutting layout and supplier terms before purchasing.
+
+## 0.5.0-alpha.4 · layout selection and pre-tax selling prices
+
+For each board ID, compare descending area and descending longest side with two perpendicular splitting directions. Select the trial requiring the fewest whole sheets. The previous strategy remains among the candidates. Each trial respects grain and kerf. This is a heuristic estimate, without a guarantee of optimality or an executable cut diagram.
+
+Under Expenses and selling price, enter fixed additional transport and other expenses in EGP for one wardrobe. Blank amounts are zero. Avoid duplicating costs already covered by selected services. The base equals direct cost plus both extras. Omit the method and percentage together to show cost only. Unpriced modeled components block both the combined total and selling price. Unselected services remain excluded.
+
+- Markup uses profit divided by cost. Selling price equals base × (1 + rate / 100).
+- Margin uses profit divided by sales. Selling price equals base / (1 − rate / 100). Margin must be below 100%.
+- Enter nonnegative amounts and percentages with up to two decimal places. Integer piastres and basis points avoid binary floating-point errors. Round profit half up once to the nearest piastre. Tax is excluded.
+
+Published schema 4 snapshots keep the inputs and calculated amounts together. Earlier revisions retain historical totals and layouts. Edit a draft and recalculate to use the new pricing and sheet selection.
+
+Verified locally with 26 backend tests, both migration paths and two Chromium flows. A bilingual fixture uses EGP 250 direct cost, 30 transport and 20 expenses. At 20% markup the selling price is EGP 360. At 20% margin it is EGP 375, with EGP 75 profit. Browser checks include publication and suppression of incomplete prices.

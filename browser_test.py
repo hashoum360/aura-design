@@ -176,6 +176,8 @@ class Interface(unittest.TestCase):
             click(loc('a[href^="/rules?"]'))
             editor = loc("#editor")
             names(editor, "Carcass")
+            editor.locator("[name=cost_cut]").select_option("1")
+            editor.locator("[name=kerf]").fill("3")
             editor.locator("select[name=joint]").select_option("between")
             for k, v in dict(
                 doors=2,
@@ -207,6 +209,9 @@ class Interface(unittest.TestCase):
             expect(loc("#result")).to_contain_text("964.0 × 600.0")
             click(loc("button[value=save]"))
             click(loc("button[value=publish]"))
+            expect(loc("#cost-total")).to_have_text("362.00")
+            expect(loc("#unpriced")).to_be_visible()
+            expect(loc("#cost-lines")).to_contain_text("Cut2")
             expect(loc("#result")).to_contain_text("968.0 × 603.0")
             for value in ["1996.0 × 497.0", "1998.0 × 998.0", "Birch"]:
                 expect(loc("#result")).to_contain_text(value)
@@ -218,6 +223,35 @@ class Interface(unittest.TestCase):
             expect(loc("#result")).to_contain_text("1000.0 × 600.0")
             click(loc('a[href$="revision=1"]'))
             expect(loc("#result")).to_contain_text("964.0 × 600.0")
+            expect(loc("#price-blocked")).to_be_visible()
+            expect(loc("#sale")).to_have_count(0)
+            click(loc('a[href^="/rules?"]'))
+            names(editor, "Price")
+            editor.locator("[name=joint]").select_option("between")
+            for k, v in dict(
+                width=1000,
+                height=1000,
+                depth=500,
+                side=18,
+                rail=18,
+                edge=0,
+                trim=0,
+                transport=30,
+                expenses=20,
+                rate=20,
+            ).items():
+                editor.locator("[name=" + k + "]").fill(str(v))
+            for k in ("side_id", "rail_id"):
+                editor.locator("[name=" + k + "]").select_option("2")
+            editor.locator("[name=method]").select_option("markup")
+            click(loc("button[value=preview]"))
+            expect(loc("#sale")).to_have_text("360.00")
+            editor.locator("[name=method]").select_option("margin")
+            click(loc("button[value=save]"))
+            click(loc("button[value=publish]"))
+            expect(loc("#all-cost")).to_have_text("300.00")
+            expect(loc("#profit")).to_have_text("75.00")
+            expect(loc("#sale")).to_have_text("375.00")
             click(loc('form[action="/logout"] button'))
             expect(loc("[name=password]")).to_be_visible()
             self.assertEqual(errors, [])

@@ -16,7 +16,7 @@
 {% endfor %}
 <h3>{{'ربط ألواح من مكتبة الخامات' if ar else 'Link boards from the materials library'}}</h3>
 <p>{{'اختر لوحًا نشطًا مطابقًا للسُمك ويتسع للقطعة مع السماحية. اتجاه العروق الثابت يمنع التدوير.' if ar else 'Choose an active board matching thickness and blank dimensions. Fixed grain prevents rotation.'}}</p>
-{% if stale %}<p role="alert">{{'تغيرت بيانات الألواح. راجع الاختيارات واحفظ المسودة مجددًا.' if ar else 'Board data changed. Review selections and save again.'}}</p>{% endif %}
+{% if stale %}<p role="alert">{{'تغيرت بيانات الخامات أو الخدمات. راجع الاختيارات واحفظ المسودة مجددًا.' if ar else 'Material or service data changed. Review selections and save again.'}}</p>{% endif %}
 <div class="grid">
 {% for k,label in parts.items() %}
 {% set current=values.get(k+'_id','') %}

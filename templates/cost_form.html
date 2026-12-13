@@ -1,0 +1,29 @@
+<h3>{{'التكلفة المباشرة' if ar else 'Direct cost'}}</h3>
+<p>{{'الأسعار بالجنيه. اختر الإكسسوارات للكميات المحسوبة فقط. أضف الخدمات المطلوبة، وتُستبعد الخدمات غير المختارة.' if ar else 'Prices in EGP. Link accessories only for calculated quantities. Only selected services are charged.'}}</p>
+<div class="grid">
+<label>{{'عرض القطع بالملليمتر (الفراغ يعني صفرًا)' if ar else 'Kerf in mm (blank means zero)'}}<input name="kerf" type="number" min="0" step="0.1" value="{{values.get('kerf','')}}"></label>
+{% for key,(label,source,unit) in bindings.items() %}
+{% set current=values.get('cost_'+key,'') %}
+<label>{{label[i]}} · {{units[unit][i]}}
+<select name="cost_{{key}}">
+<option value="">—</option>
+{% if current and current not in available[key] %}<option selected value="{{current}}">{{'غير متاح' if ar else 'Unavailable'}} #{{current}}</option>{% endif %}
+{% for code,item in available[key].items() %}
+<option value="{{code}}" {% if code==current %}selected{% endif %}>{{item['name_'+lang]}} #{{code}} · {{money(item.price_minor)}}</option>
+{% endfor %}
+</select></label>
+{% endfor %}
+</div>
+<h3>{{'المصروفات وسعر البيع' if ar else 'Expenses and selling price'}}</h3>
+<p>{{'أدخل مبالغ إضافية بالجنيه للوحدة كاملة. المبلغ الفارغ يساوي صفرًا. اترك الطريقة والنسبة فارغتين لحساب التكلفة فقط.' if ar else 'Enter extra EGP amounts for the whole wardrobe. Blank amounts count as zero. Leave method and rate blank for cost only.'}}</p>
+<div class="grid">
+{% for k,ar_label,en_label in [('transport','النقل','Transport'),('expenses','مصروفات أخرى','Other expenses')] %}
+<label>{{ar_label if ar else en_label}}<input name="{{k}}" type="number" min="0" step="0.01" value="{{values.get(k,'')}}"></label>
+{% endfor %}
+<label>{{'طريقة الربح' if ar else 'Profit method'}}
+<select name="method"><option value="">—</option>
+<option value="margin" {% if values.get('method')=='margin' %}selected{% endif %}>{{'هامش من سعر البيع' if ar else 'Margin on selling price'}}</option>
+<option value="markup" {% if values.get('method')=='markup' %}selected{% endif %}>{{'إضافة على التكلفة' if ar else 'Markup on cost'}}</option>
+</select></label>
+<label>{{'النسبة' if ar else 'Rate'}} %<input name="rate" type="number" min="0" step="0.01" value="{{values.get('rate','')}}"></label>
+</div>

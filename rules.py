@@ -1,6 +1,7 @@
 """Rectangular carcass calculator. All persisted dimensions are tenths of a mm."""
 
 import json
+import costing
 import re
 from flask import abort, g, redirect, render_template, request, url_for
 
@@ -112,7 +113,7 @@ def catalog(c):
                m.length_mm,m.width_mm,m.grain,m.price_minor
         FROM materials m JOIN units_of_measure u ON m.unit=u.code
         JOIN categories k ON k.code=m.category
-        WHERE m.active AND u.active AND k.active AND m.category='board'
+        WHERE (m.supplier_id IS NULL OR EXISTS (SELECT 1 FROM suppliers s WHERE s.id=m.supplier_id AND s.active=1)) AND m.active AND u.active AND k.active AND m.category='board'
         AND m.length_mm>0 AND m.width_mm>0 AND m.thickness_mm>0 AND m.unit IN ('sheet','sheet_new') ORDER BY m.id"""
         )
     }
@@ -235,6 +236,7 @@ def install(app, connect, language):
         with connect() as c:
             c.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
             boards = catalog(c)
+            available = costing.choices(c)
             if request.method == "POST":
                 action = form.get("action")
                 if not writer or (action == "publish" and not admin):
@@ -248,10 +250,12 @@ def install(app, connect, language):
                     if not row:
                         abort(409)
                     payload = json.loads(row["draft"])
-                    if not snapshot_valid(payload, boards):
+                    if not snapshot_valid(payload, boards) or not costing.valid(
+                        payload, available
+                    ):
                         abort(
                             409,
-                            "تغيرت الخامة. راجع المسودة واحفظها / Material changed. Review and save the draft again.",
+                            "تغيرت الخامة أو الخدمة. راجع المسودة واحفظها / Material or service changed. Review and save the draft again.",
                         )
                     payload.update(name_ar=row["name_ar"], name_en=row["name_en"])
                     number = c.execute(
@@ -272,6 +276,10 @@ def install(app, connect, language):
                 values = form
                 try:
                     result = extend(form, evaluate(form), boards)
+                    kerf = tenths(form.get("kerf") or "0")
+                    result["cost"] = costing.estimate(result, form, available, kerf)
+                    result["pricing"] = costing.pricing(result["cost"], form)
+                    result["schema"] = 4
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
@@ -294,7 +302,22 @@ def install(app, connect, language):
                         return redirect(
                             url_for("rules_page", lang=lang, draft=draft_id)
                         )
+                except costing.InvalidPrice:
+                    result = None
+                    error = (
+                        "أدخل مبالغ موجبة أو صفرًا وحدد طريقة الربح والنسبة. هامش البيع أقل من 100٪."
+                        if ar
+                        else "Use nonnegative amounts and select both method and rate. Margin must be below 100%."
+                    )
+                except costing.InvalidBinding:
+                    result = None
+                    error = (
+                        "تحقق من توافر الصنف أو الخدمة ووجود الكمية المطلوبة"
+                        if ar
+                        else "Check the selected item or service and its required quantity."
+                    )
                 except ValueError:
+                    result = None
                     error = (
                         "راجع مجموعات الحقول والمقاسات وتوافق الألواح. يجب أن يكون عرض الباب دقيقًا لأقرب عُشر مم"
                         if ar
@@ -321,6 +344,13 @@ def install(app, connect, language):
                 values = dict(row)
             if result and not form:
                 values.update(result.get("options", {}))
+                values.update(result.get("pricing", {}).get("inputs", {}))
+                if "cost" in result:
+                    cost = result["cost"]
+                    values["kerf"] = cost["kerf"] / 10
+                    values.update(
+                        {"cost_" + k: str(v["id"]) for k, v in cost["selected"].items()}
+                    )
                 values.update(
                     {
                         k + "_id": str(m["id"])
@@ -352,7 +382,18 @@ def install(app, connect, language):
             counts=COUNTS,
             parts=PARTS,
             boards=boards,
-            stale=bool(result and not revision and not snapshot_valid(result, boards)),
+            available=available,
+            bindings=costing.BINDINGS,
+            units=costing.UNITS,
+            money=costing.money,
+            stale=bool(
+                result
+                and not revision
+                and (
+                    not snapshot_valid(result, boards)
+                    or not costing.valid(result, available)
+                )
+            ),
             joints=JOINTS,
             values=values,
             result=result,
