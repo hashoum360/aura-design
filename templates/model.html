@@ -10,11 +10,20 @@
 <div id="model-tools">
 <button type="button" id="front">2D</button><button type="button" id="perspective">3D</button>
 <label>{{'زاوية العرض' if ar else 'View angle'}} <input type="range" min="-65" max="65" value="-26" id="angle" dir="ltr"></label>
-{% if result.interior.drawers %}<label><input type="checkbox" id="pull"> {{'سحب الأدراج السفلية' if ar else 'Open bottom drawers'}}</label>{% endif %}
+{% if result.interior.total_drawers|default(result.interior.drawers) %}<label><input type="checkbox" id="pull"> {{'سحب الأدراج السفلية' if ar else 'Open bottom drawers'}}</label>{% endif %}
 {% if result.options.doors %}<label><input type="checkbox" id="doors-visible"> {{'إظهار الأبواب' if ar else 'Show doors'}}</label>{% endif %}
 </div>
 <div id="model-stage" role="img" aria-label="{{'نموذج الخزانة' if ar else 'Wardrobe model'}}"><div id="cabinet"></div></div>
-<p>{{'عرض القسم الصافي' if ar else 'Clear bay width'}} {{result.interior.bay/10}} mm · {{'ارتفاعات الفتحات من أعلى' if ar else 'Opening heights from top'}} {% for height in result.interior.openings %}{{height/10}}{{' / ' if not loop.last}}{% endfor %} mm</p>
+<p>{{'عرض القسم الصافي' if ar else 'Clear bay width'}} {{result.interior.bay/10}} mm</p>
+{% if result.interior.sections %}
+<table id="bay-summary">
+<tr>{% for a,b in [('القسم','Bay'),('الأرفف','Shelves'),('الأدراج','Drawers'),('الفتحات من أعلى مم','Openings from top mm'),('طول الماسورة مم','Rail length mm')] %}<th>{{a if ar else b}}</th>{% endfor %}</tr>
+{% for bay in result.interior.sections %}<tr><td>{{loop.index}}</td><td>{{bay.shelves}}</td><td>{{bay.drawers}}</td><td dir="ltr">{% for height in bay.openings %}{{height/10}}{{' / ' if not loop.last}}{% endfor %}</td><td>{{bay.rod_length/10 if bay.rod else '—'}}</td></tr>{% endfor %}
+</table>
+{% if result.interior.rods %}<p>{{'إجمالي المواسير بالمتر' if ar else 'Total rails in metres'}} {{result.totals.rods/10000}} · {{'أطقم الحوامل' if ar else 'Support sets'}} {{result.totals.supports}}</p>{% endif %}
+{% else %}
+<p>{{'ارتفاعات الفتحات من أعلى' if ar else 'Opening heights from top'}} {% for height in result.interior.openings %}{{height/10}}{{' / ' if not loop.last}}{% endfor %}</p>
+{% endif %}
 <p>{{'سُمك الشريط يُخصم من الحواف الأربع لواجهة الدرج ومن مقدمة الفاصل والرف. الإضاءة لكل قسم. راجع خلوص المفصلات قبل التنفيذ.' if ar else 'Tape covers all four drawer face edges and divider and shelf fronts. Lighting repeats per bay. Verify hinge clearance before fabrication.'}}</p>
 <script id="model-data" type="application/json">{{[result.inputs,result.interior,result.options,result.joint]|tojson}}</script>
 <script defer src="/static/model.js"></script>

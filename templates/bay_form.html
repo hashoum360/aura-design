@@ -1,0 +1,31 @@
+<fieldset>
+<legend>{{'تخصيص الأقسام من اليسار إلى اليمين' if ar else 'Customize bays from left to right'}}</legend>
+<p>{{'اترك العدد فارغًا لاستخدام العدد العام، أو أدخل صفرًا للإلغاء. أدخل بُعد مركز الماسورة من أسفل السقف داخل الفتحة العلوية فقط، أو اتركه فارغًا دون ماسورة.' if ar else 'Blank counts inherit global values. Zero removes an item. For a rail, enter its centre distance below the top panel in the highest opening. Leave blank for no rail.'}}</p>
+{% for n in range(1,13) %}
+<div class="grid" data-bay="{{n}}">
+<strong>{{'القسم' if ar else 'Bay'}} {{n}}</strong>
+{% for field,a,b,maximum in [('shelves','الأرفف','Shelves',24),('drawers','الأدراج','Drawers',12),('rod','المركز مم','Centre mm',999999)] %}
+{% set k='bay_'~n~'_'~field %}
+<label>{{a if ar else b}}<input name="{{k}}" type="number" min="0" max="{{maximum}}" step="{{0.1 if field=='rod' else 1}}" value="{{values.get(k,'')}}"></label>
+{% endfor %}
+</div>
+{% endfor %}
+<div class="grid">
+{% for k,a,b in [('rod_diameter','قطر الماسورة مم','Rail diameter mm'),('rod_inset','خصم الحامل من كل طرف مم','Support deduction per end mm')] %}
+<label>{{a if ar else b}}<input type="number" name="{{k}}" step="0.1" min="0" value="{{values.get(k,'')}}"></label>
+{% endfor %}
+</div>
+</fieldset>
+<fieldset>
+<legend>{{'ألوان المعاينة والتشطيب' if ar else 'Preview colors and finish'}}</legend>
+<p>{{'للعرض فقط. الأسعار تتبع الخامات المرتبطة.' if ar else 'Visual only. Linked materials determine prices.'}}</p>
+<div class="grid">
+{% set colors=[('oak','بلوط','Oak'),('walnut','جوز','Walnut'),('ivory','عاجي','Ivory'),('graphite','جرافيت','Graphite'),('sage','أخضر هادئ','Sage')] %}
+{% for k,a,b,choices in [('body_color','الهيكل','Body',colors),('front_color','الواجهات','Fronts',colors),('finish','التشطيب','Finish',[('matte','مطفي','Matte'),('satin','ساتان','Satin'),('wood','عروق خشبية','Wood grain')])] %}
+<label>{{a if ar else b}}<select name="{{k}}"><option value="">—</option>
+{% for code,x,y in choices %}<option value="{{code}}" {% if values.get(k)==code %}selected{% endif %}>{{x if ar else y}}</option>{% endfor %}
+</select></label>
+{% endfor %}
+</div>
+</fieldset>
+<script defer src="/static/bays.js"></script>

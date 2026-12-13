@@ -795,6 +795,74 @@ class AuraDesignTests(unittest.TestCase):
         self.assertNotIn("slides", cost["missing"])
         self.assertIn("bottom", cost["missing"])
 
+    def test_section_overrides_and_rail(self):
+        from costing import estimate
+
+        result = self.interior_example(
+            bay_1_shelves="0",
+            bay_1_drawers="0",
+            bay_1_rod="80",
+            rod_diameter="25",
+            rod_inset="5",
+            finish="wood",
+        )
+        layout = result["interior"]
+        self.assertEqual(layout["total_drawers"], 1)
+        self.assertEqual(layout["total_shelves"], 2)
+        self.assertEqual(layout["sections"][0]["openings"], [19600])
+        self.assertEqual(layout["sections"][1]["shelves"], 2)
+        self.assertEqual(result["totals"]["slides"], 1)
+        self.assertEqual(result["totals"]["rods"], 4630)
+        self.assertEqual(result["totals"]["supports"], 1)
+        self.assertEqual(sum(p["qty"] for p in result["panels"]), 13)
+        cost = estimate(result, {}, {}, 0)
+        self.assertTrue({"rods", "supports"}.issubset(cost["missing"]))
+        cost = estimate(
+            result,
+            dict(cost_rods="1", cost_supports="2"),
+            dict(
+                rods={"1": dict(id=1, price_minor=10000)},
+                supports={"2": dict(id=2, price_minor=500)},
+            ),
+            0,
+        )
+        self.assertEqual(cost["total"], 5130)
+
+    def test_section_validation(self):
+        from interior import InvalidInterior
+
+        for change in [
+            dict(bay_1_drawers="-1"),
+            dict(bay_1_shelves="25"),
+            dict(bay_2_drawers="12"),
+            dict(finish="unknown"),
+            dict(body_color="unexpected"),
+            dict(bay_1_rod="50"),
+        ]:
+            with self.assertRaises(InvalidInterior):
+                self.interior_example(**change)
+        for center, inset in [("12.5", "0"), ("600", "5"), ("80", "237")]:
+            with self.assertRaises(InvalidInterior):
+                self.interior_example(
+                    bay_1_rod=center, rod_diameter="25", rod_inset=inset
+                )
+
+    def test_rail_only_bay_and_empty_override(self):
+        from rules import evaluate, extend
+
+        data = dict(
+            self.fixture,
+            bays="2",
+            bay_1_rod="100",
+            rod_diameter="25",
+            rod_inset="0",
+            bay_2_shelves="2",
+        )
+        result = extend(data, evaluate(data), {})
+        self.assertEqual(result["totals"], dict(rods=4730, supports=1))
+        self.assertEqual(result["interior"]["total_drawers"], 0)
+        self.assertEqual(result["interior"]["total_shelves"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

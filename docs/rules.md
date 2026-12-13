@@ -106,3 +106,15 @@ On /rules choose equal bays, shelves per bay and optional inset drawers. Preview
 - One bay and no shelves or drawers remain the default. Bays share one layout. Limits are 12 bays, 24 shelves and 12 drawers per bay, with at most 360 shelf and drawer parts in total. Verify spans, hardware clearances and construction against supplier specifications before fabrication.
 
 Schema 6 adds interior dimensions without changing the SQLite schema or recalculating existing revisions. Local verification passed 32 backend tests, both upgrade paths and two Chromium flows. A two-bay fixture with four shelves, two drawers and two overlay doors generated 23 blanks. Both quotation languages were inspected. Further work includes independent bay layouts, finish selection and physical clearance checks.
+
+## 0.5.0-alpha.7 · mixed interiors and finishes
+
+![Two bays with a hanging rail on the left and shelves and drawers on the right](mixed-bays.png)
+
+The /rules editor numbers bays left to right in both languages. Blank counts inherit global values. Enter zero to remove shelves or drawers from a bay. Each bay has its own opening heights. Clear widths remain equal. All drawers share one box specification. Recheck hardware and board bindings when removing an entire component type.
+
+Enter a rail centre distance measured down from the underside of the top panel to place a clothes rail in a bay. Supply a common diameter and a deduction per end. The rail must fit inside the top opening. One rail uses the clear bay width less both deductions, charged in metres, plus one set of supports. If either price is missing the selling price is withheld. Rail quantities are separate from sheet blanks. Verify bracket fit, hanging space, door movement and load rating in the workshop.
+
+Body and front palettes are independent. Matte, satin and grain treatments are illustrative. Changing these settings does not change catalog selections, prices or cutting grain constraints. Preview or save to refresh. Published schema 7 revisions retain per-bay overrides, calculated openings and finish choices. Earlier uniform revisions keep their original layout. Customer quotations use summed shelf and drawer counts and include the number of rails.
+
+Verification covered 35 backend tests, both database upgrade paths and two Chromium language flows. A 473 mm opening with two 5 mm deductions requires a 463 mm rail. The sample shown above has one rail, two shelves, two drawers and two overlay doors hidden for the interior view. It produced 21 sheet blanks. Both quotation languages were visually inspected.

@@ -200,7 +200,7 @@ def extend(data, result, boards):
             raise ValueError
         totals["lighting"] = run * number("lights")
     try:
-        interior.build(result, opts, number, extra, panels, totals)
+        interior.build(result, opts, number, extra, panels, totals, data, tenths)
     except ValueError as exc:
         raise interior.InvalidInterior from exc
     materials = {}
@@ -289,7 +289,7 @@ def install(app, connect, language):
                     kerf = tenths(form.get("kerf") or "0")
                     result["cost"] = costing.estimate(result, form, available, kerf)
                     result["pricing"] = costing.pricing(result["cost"], form)
-                    result["schema"] = 6
+                    result["schema"] = 7
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
@@ -315,9 +315,9 @@ def install(app, connect, language):
                 except interior.InvalidInterior:
                     result = None
                     error = (
-                        "تحقق من تساوي عرض الأقسام وخلوص الأدراج ومساحة الأرفف."
+                        "تحقق من تساوي عرض الأقسام وخلوص الأدراج ومساحة الأرفف ومقاسات ماسورة التعليق داخل الفتحة العلوية."
                         if ar
-                        else "Check equal bay widths, drawer clearance and shelf space."
+                        else "Check equal bay widths, drawer clearance, shelf space and rail fit in the top opening."
                     )
                 except costing.InvalidPrice:
                     result = None
@@ -361,6 +361,7 @@ def install(app, connect, language):
                 values = dict(row)
             if result and not form:
                 values.update(result.get("options", {}))
+                values.update(result.get("interior", {}).get("settings", {}))
                 values.update(result.get("pricing", {}).get("inputs", {}))
                 if "cost" in result:
                     cost = result["cost"]

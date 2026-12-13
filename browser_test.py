@@ -319,6 +319,38 @@ class Interface(unittest.TestCase):
             click(loc("#workshop"))
             expect(loc("svg .blank")).to_have_count(23)
             click(loc("nav a").first)
+            click(loc('a[href$="draft=2"]'))
+            for k, v in dict(
+                bay_1_drawers=0,
+                bay_1_shelves=0,
+                bay_1_rod=80,
+                rod_diameter=25,
+                rod_inset=5,
+                bay_2_drawers=2,
+            ).items():
+                editor.locator("[name=" + k + "]").fill(str(v))
+            for k, v in dict(
+                body_color="walnut", front_color="sage", finish="wood"
+            ).items():
+                editor.locator("[name=" + k + "]").select_option(v)
+            click(loc("button[value=save]"))
+            expect(editor.locator("[name=bay_1_drawers]")).to_have_value("0")
+            expect(editor.locator("[name=finish]")).to_have_value("wood")
+            expect(loc("#bay-summary")).to_contain_text("463.0")
+            click(loc("button[value=publish]"))
+            expect(loc("#cabinet .rod")).to_have_count(1)
+            expect(loc("#cabinet .shelf")).to_have_count(2)
+            expect(loc("#cabinet .drawer")).to_have_count(2)
+            expect(loc("#cabinet .drawer .surface").first).to_have_css(
+                "background-color", "rgb(139, 164, 149)"
+            )
+            if os.getenv("AURA_CAPTURE"):
+                loc("#model-stage").screenshot(
+                    path=Path(os.environ["AURA_CAPTURE"]) / f"mixed-{lang}.png"
+                )
+            click(loc("#workshop"))
+            expect(loc("svg .blank")).to_have_count(21)
+            click(loc("nav a").first)
             click(loc('form[action="/logout"] button'))
             expect(loc("[name=password]")).to_be_visible()
             self.assertEqual(errors, [])

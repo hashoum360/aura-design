@@ -2,7 +2,9 @@
 const byId = id => document.getElementById(id);
 const [v, inside, options, joint] = JSON.parse(byId('model-data').textContent);
 const {width: W, height: H, depth: D, side: S, rail: T} = v;
-const {bay: B, bays, drawers, openings} = inside;
+const {bay: B, bays} = inside;
+const settings = inside.settings || {};
+const palette = {oak:'#dfbb8d', walnut:'#98613e', ivory:'#f3efde', graphite:'#59616a', sage:'#8ba495'};
 const mm = key => Math.round(Number(options[key]) * 10);
 const stage = byId('model-stage'), cabinet = byId('cabinet');
 const angle = byId('angle'), doors = byId('doors-visible');
@@ -20,6 +22,9 @@ function draw() {
   const px = n => n * scale + 'px';
   cabinet.style.transform = 'rotateX(' + pitch + 'deg) rotateY(' + yaw + 'deg)';
   function panel(kind, x,y,z,w,h,d, color='#dfbb8d') {
+    const chosen = ['door','drawer'].includes(kind) ? settings.front_color : settings.body_color;
+    const metal = kind === 'rod';
+    if (!metal && chosen) color = palette[chosen];
     const node = document.createElement('div');
     node.className = 'panel3d ' + kind;
     node.style.transform = 'translate3d(' + [px(x+w/2-W/2),px(y+h/2-H/2),px(D/2-z-d/2)].join(',') + ')';
@@ -28,6 +33,16 @@ function draw() {
       surface.className = 'surface';
       Object.assign(surface.style, {width:px(a),height:px(b), left:px(-a/2), top:px(-b/2),
         background:shade,transform:rotation+' translateZ('+px(offset/2)+')'});
+      if (metal) {
+        surface.style.background = 'linear-gradient(#54636b,#fafcff 35%,#8d989f 60%,#374852)';
+      } else {
+        if (chosen) {
+          surface.style.backgroundColor = color;
+          surface.style.filter = 'brightness(' + (rotation.includes('Y(0') ? 1 : rotation.includes('X(90') ? 1.09 : 0.76) + ')';
+        }
+        if (settings.finish === 'wood') surface.style.backgroundImage = 'repeating-linear-gradient(93deg,#66350018,transparent 3px,#ffefce29 6px,transparent 10px)';
+        if (settings.finish === 'satin') surface.style.backgroundImage = 'linear-gradient(130deg,transparent 10%,#ffffff55 42%,transparent 62%)';
+      }
       node.append(surface);
     }
     face(w,h,d,'rotateY(0deg)',color);
@@ -49,6 +64,8 @@ function draw() {
   for(let i=0;i<bays;i++) {
     const x = S+i*(S+B);
     if(i) panel('divider',x-S,T,0,S,H-2*T,D);
+    const {drawers, openings, rod, diameter, rod_length} = inside.sections?.[i] || inside;
+    if (rod) panel('rod', x+(B-rod_length)/2,T+rod-diameter/2,(D-diameter)/2,rod_length,diameter,diameter);
     let y = T;
     for(const opening of openings.slice(0,-1)) {
       y += opening;
