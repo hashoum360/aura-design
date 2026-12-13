@@ -22,6 +22,7 @@ def quote_html(row, data, lang):
         number=row["id"],
         issued=row["created"][:10],
         size=" × ".join(str(dims[k] / 10) for k in ("width", "height", "depth")),
+        door_type=data.get("front", {}).get("mode", "equal"),
         doors=int(data.get("options", {}).get("doors", 0)),
         back="back_thickness" in data.get("options", {}),
         interior=data.get("interior"),

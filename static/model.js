@@ -1,6 +1,6 @@
 // All coordinates use the same tenths of a millimetre as the cutting rules.
 const byId = id => document.getElementById(id);
-const [v, inside, options, joint] = JSON.parse(byId('model-data').textContent);
+const [v, inside, options, joint, front] = JSON.parse(byId('model-data').textContent);
 const {width: W, height: H, depth: D, side: S, rail: T} = v;
 const {bays} = inside;
 const settings = inside.settings || {};
@@ -8,6 +8,7 @@ const palette = {oak:'#dfbb8d', walnut:'#98613e', ivory:'#f3efde', graphite:'#59
 const mm = key => Math.round(Number(options[key]) * 10);
 const stage = byId('model-stage'), cabinet = byId('cabinet');
 const angle = byId('angle'), doors = byId('doors-visible');
+const travel=byId('travel');
 const pull = byId('pull');
 let flat = location.hash === '#front-view';
 if (flat) angle.value=0;
@@ -25,7 +26,7 @@ function draw() {
   stage.querySelectorAll('.grip').forEach(node=>node.remove());
   if (pull) pull.disabled = flat || !!doors?.checked;
   const yaw = Number(angle.value), pitch = flat ? 0 : -12;
-  const extra = (mm('back_thickness') || 0) + (mm('door_thickness') || 0);
+  const extra = (mm('back_thickness') || 0) + (mm('door_thickness') || 0) + (travel ? mm('door_thickness') + Number(front.settings.track_gap)*10 : 0);
   const reach = pull?.checked && !doors?.checked && !flat ? mm('box_depth')*0.65 : 0;
   const scale = Math.min((stage.clientWidth - 42) / (flat ? W : Math.hypot(W, D + 2*extra + 2*reach)),
     (stage.clientHeight - 46) / (flat ? H : H + 0.21 * (W + D + 2*extra + 2*reach)));
@@ -171,6 +172,19 @@ function draw() {
   }
   if (doors?.checked) {
     const count=Number(options.doors), gap=mm('gap'), thick=mm('door_thickness');
+    if (front) {
+      for(const leaf of front.leaves) {
+        let x=leaf.x;
+        if(travel) {
+          const shift=Number(travel.value)/100;
+          const distance=front.leaves[1].x-front.leaves[0].x;
+          x+=distance*(leaf.track ? Math.min(shift,0) : Math.max(shift,0));
+        }
+        const z=-thick-(leaf.track ? thick+Number(front.settings.track_gap)*10 : 0);
+        panel('door',x,leaf.top,z,leaf.width,leaf.height,thick,'#c5a479');
+      }
+      return;
+    }
     const width=(W-(count+1)*gap)/count;
     for(let i=0;i<count;i++) panel('door',gap+i*(width+gap),gap,-thick,width,H-2*gap,thick,'#c5a479');
   }
@@ -178,6 +192,7 @@ function draw() {
 byId('front').onclick=()=>{flat=true;angle.value=0;draw();};
 byId('perspective').onclick=()=>{flat=false;angle.value=-26;draw();};
 angle.oninput=()=>{flat=false;draw();};
+if(travel) travel.oninput=()=>{doors.checked=true; draw();};
 if(doors) doors.onchange=draw;
 if(pull) pull.onchange=draw;
 new ResizeObserver(draw).observe(stage);

@@ -41,7 +41,7 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 <button name="action" value="save">{{'حفظ المسودة' if ar else 'Save draft'}}</button>
 <a href="?lang={{lang}}">{{'مسودة جديدة' if ar else 'New draft'}}</a>
 </form>
-{% if admin and draft_id and not request.form and not stale %}
+{% if admin and draft_id and not request.form and not stale and not (result.front and result.front.conflicts) %}
 <form method="post" action="/rules">
 <input type="hidden" name="lang" value="{{lang}}">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
@@ -68,6 +68,21 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 <p>{{'لإتاحة المخططات، اربط كل الألواح واحفظ مسودة وانشر نسخة جديدة.' if ar else 'For layouts, link every board, save the draft and publish a new revision.'}}</p>
 {% endif %}
 </nav>
+{% endif %}
+{% if result.front %}
+{% set front=result.front %}
+{% if front.conflicts %}<p role="alert" id="conflict">{{'تعارض درج في الأقسام التالية. عدّل الخلوص أو التقسيم قبل النشر والتسعير.' if ar else 'Drawer access blocked in the following bays. Adjust clearances or layout before publishing or quoting.'}} {{front.conflicts|join(', ')}}</p>{% endif %}
+{% if front.mode=='sliding' %}
+<p>{{'إجمالي المسارين' if ar else 'Combined track length'}} {{result.totals.tracks/10000}} m · {{'أطقم البكر' if ar else 'Roller sets'}} {{result.totals.rollers}}</p>
+{% else %}
+<p>{{'الأقسام المفتوحة بلا أبواب. يُقاس اتجاه المفصلة من أمام الخزانة.' if ar else 'Unlisted bays are open. Hinge sides are viewed from the front.'}}</p>
+{% endif %}
+<table id="leaves">
+<tr><th>{{'القسم' if ar else 'Bay'}}</th><th>{{'المفصلة أو المسار' if ar else 'Hinge or track'}}</th><th>{{'العرض × الارتفاع مم' if ar else 'Width × height mm'}}</th></tr>
+{% for leaf in front.leaves %}
+<tr><td>{{leaf.bay or '—'}}</td><td>{% if leaf.bay %}{{('يسار' if ar else 'Left') if leaf.side=='left' else ('يمين' if ar else 'Right')}}{% else %}{{leaf.track+1}}{% endif %}</td><td dir="ltr">{{leaf.width/10}} × {{leaf.height/10}}</td></tr>
+{% endfor %}
+</table>
 {% endif %}
 {% if result.interior %}{% include 'model.html' %}{% endif %}
 <strong>{{joints[result.joint][i]}}</strong>

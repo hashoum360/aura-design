@@ -4,6 +4,7 @@ import json
 import costing
 import documents
 import interior
+import fronts
 import re
 from flask import abort, g, redirect, render_template, request, url_for
 
@@ -172,7 +173,20 @@ def extend(data, result, boards):
             1,
             "(H − 2B) × (W − 2B)",
         )
-    if opts.keys() & {"doors", "door_thickness", "gap", "threshold", "low", "high"}:
+    mode = data.get("front_mode", "equal")
+    if mode != "equal":
+        opts.pop("doors", None)
+    if mode == "sliding":
+        for k in ("threshold", "low", "high"):
+            opts.pop(k, None)
+    if mode == "equal" and opts.keys() & {
+        "doors",
+        "door_thickness",
+        "gap",
+        "threshold",
+        "low",
+        "high",
+    }:
         count = number("doors")
         gap = number("gap")
         height = h - 2 * gap
@@ -203,6 +217,10 @@ def extend(data, result, boards):
         interior.build(result, opts, number, extra, panels, totals, data, tenths)
     except ValueError as exc:
         raise interior.InvalidInterior from exc
+    try:
+        fronts.build(result, data, opts, number, tenths, panels, extra, totals)
+    except ValueError as exc:
+        raise fronts.InvalidFront from exc
     materials = {}
     for key in PARTS:
         code = data.get(key + "_id")
@@ -268,6 +286,8 @@ def install(app, connect, language):
                             409,
                             "تغيرت الخامة أو الخدمة. راجع المسودة واحفظها / Material or service changed. Review and save the draft again.",
                         )
+                    if payload.get("front", {}).get("conflicts"):
+                        abort(409, "تعارض حركة الدرج / Drawer access conflict")
                     payload.update(name_ar=row["name_ar"], name_en=row["name_en"])
                     number = c.execute(
                         "SELECT coalesce(max(revision),0)+1 FROM rule_revisions WHERE set_id=?",
@@ -290,7 +310,10 @@ def install(app, connect, language):
                     kerf = tenths(form.get("kerf") or "0")
                     result["cost"] = costing.estimate(result, form, available, kerf)
                     result["pricing"] = costing.pricing(result["cost"], form)
-                    result["schema"] = 8
+                    if result.get("front", {}).get("conflicts"):
+                        result["pricing"].pop("sale", None)
+                        result["pricing"].pop("profit", None)
+                    result["schema"] = 9
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
@@ -313,6 +336,13 @@ def install(app, connect, language):
                         return redirect(
                             url_for("rules_page", lang=lang, draft=draft_id)
                         )
+                except fronts.InvalidFront:
+                    result = None
+                    error = (
+                        "راجع نوع الأبواب والسُمك والخلوص ومقاسات العتاد. يجب أن يقبل عرض الضلفة دقة 0.1 مم."
+                        if ar
+                        else "Check door mode, thickness, gaps and hardware inputs. Leaf width must divide exactly to 0.1 mm."
+                    )
                 except interior.InvalidInterior:
                     result = None
                     error = (
@@ -362,6 +392,9 @@ def install(app, connect, language):
                 values = dict(row)
             if result and not form:
                 values.update(result.get("options", {}))
+                if result.get("front"):
+                    values.update(result["front"]["settings"])
+                    values.pop("doors", None)
                 values.update(result.get("interior", {}).get("settings", {}))
                 values.update(result.get("pricing", {}).get("inputs", {}))
                 if "cost" in result:

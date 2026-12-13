@@ -1,0 +1,30 @@
+<fieldset>
+<legend>{{'نظام الأبواب' if ar else 'Door system'}}</legend>
+<select name="front_mode" aria-label="{{'نوع الأبواب' if ar else 'Door type'}}">
+{% for k,a,b in [('equal','ضلف متساوية أو بدون أبواب','Equal leaves or no doors'),('hinged','مفصلات حسب القسم','Hinged by bay'),('sliding','ضلفتان جرارتان','Two sliding leaves')] %}
+<option value="{{k}}" {% if values.get('front_mode')==k %}selected{% endif %}>{{a if ar else b}}</option>
+{% endfor %}
+</select>
+<div data-front="equal"><p>{{'اترك جميع حقول الأبواب فارغة للتصميم المفتوح. لا يُفحص تداخل المفصلات في وضع الضلف المتساوية.' if ar else 'Leave all door inputs blank for open storage. Equal leaves do not check hinge interference.'}}</p></div>
+<div data-front="hinged">
+<p>{{'اختر لكل قسم من اليسار، وأكمل جدول المفصلات أدناه. للأقسام ذات الأدراج أدخل مقدار بروز العتاد داخل الفتحة عند فتح الباب، بما فيه هامش الأمان.' if ar else 'Choose each bay from the left and complete the hinge counts below. With drawers, enter the measured open hardware intrusion into the bay including safety allowance.'}}</p>
+<div class="grid">
+{% for n in range(1,13) %}
+{% set key='bay_'~n~'_door' %}
+<label data-leaf="{{n}}">{{'القسم' if ar else 'Bay'}} {{n}}
+<select name="{{key}}">
+{% for code,a,b in [('open','مفتوح','Open'),('left','مفصلات يسار','Left hinge'),('right','مفصلات يمين','Right hinge'),('pair','ضلفتان','Pair')] %}
+<option value="{{code}}" {% if values.get(key)==code %}selected{% endif %}>{{a if ar else b}}</option>
+{% endfor %}
+</select></label>
+{% endfor %}
+<label>{{'البروز مم' if ar else 'Intrusion mm'}}<input type="number" min="0" step="0.1" name="hinge_projection" value="{{values.get('hinge_projection','')}}"></label>
+</div></div>
+<div data-front="sliding">
+<p>{{'يطبق الخلوص على جانبي الخزانة. أدخل خصم الارتفاع الإجمالي وفق مواصفات نظام الجرار.' if ar else 'The gap applies at both outer sides. Use the total height deduction specified for your track system.'}}</p>
+<div class="grid">
+{% for key,a,b in [('overlap','تراكب الضلف مم','Overlap mm'),('track_deduction','خصم الارتفاع مم','Height deduction mm'),('track_gap','المسافة بين سطحي الضلف مم','Gap between leaf surfaces mm')] %}
+<label>{{a if ar else b}}<input type="number" name="{{key}}" min="0.1" step="0.1" value="{{values.get(key,'')}}"></label>
+{% endfor %}
+</div></div>
+</fieldset>

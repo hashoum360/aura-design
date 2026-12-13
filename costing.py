@@ -5,6 +5,8 @@ import re
 
 # label, source, required unit
 BINDINGS = {
+    "tracks": (("مسارا الجرار", "Sliding tracks"), "materials", "m"),
+    "rollers": (("طقم بكر لكل ضلفة", "Rollers per leaf"), "materials", "set"),
     "rods": (("ماسورة تعليق", "Clothes rail"), "materials", "m"),
     "supports": (("طقم حوامل لكل ماسورة", "Support set per rail"), "materials", "set"),
     "slides": (("مجاري الأدراج", "Drawer slides"), "materials", "set"),
