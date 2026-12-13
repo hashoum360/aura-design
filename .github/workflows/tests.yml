@@ -29,6 +29,9 @@ jobs:
       - run: |
           git show 354a7164b6fe07df8acf4cec1f129fc8950a2bea:app.py > "$RUNNER_TEMP/legacy.py"
           python migration_test.py "$RUNNER_TEMP/legacy.py"
+          mkdir "$RUNNER_TEMP/rc"
+          git archive 7fa5eabd62d7d2748c79295e8421e9ffb47812a9 | tar -x -C "$RUNNER_TEMP/rc"
+          python migration_test.py "$RUNNER_TEMP/legacy.py" "$RUNNER_TEMP/rc"
       - if: matrix.python == '3.12'
         run: |
           python -m pip install 'playwright>=1.50,<2'

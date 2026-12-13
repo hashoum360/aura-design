@@ -21,3 +21,13 @@ For a test fixture only, put the top and bottom between two 18 mm sides in a 100
 - Implement schema migration and evaluator first. Test both joint orientations, exact threshold boundaries, mixed thicknesses, grain direction, invalid inputs, transaction rollback and repeated migration from v0.4.1. Verify unchanged price histories and backup recovery.
 - Add an Arabic/English rules editor and a comparison preview. Proposed permissions let editors draft, admins publish and viewers inspect. Test both directions with Playwright, including invalid draft retention, permission denials, revision switching and historical replay.
 - Compare outputs against workshop-approved hand calculations before enabling a preset. Keep all proposed values unset until confirmed.
+
+## Implemented in 0.5.0-alpha.1
+
+Open /rules from either catalog. Editors and admins can preview a single rectangular carcass and save named drafts. Admins publish the last saved draft. Viewers see published snapshots only. Changing a published design requires editing the draft and publishing another revision. A 409 means another save or publication changed the draft. Reopen it before retrying.
+
+Dimensions are in mm with one decimal place. The preview treats the two sides as equally thick and the top and bottom as equally thick. Enter finished depth including front tape. Each of the four panels has one taped front edge if tape thickness is positive. Zero disables tape. Add trim twice to the finished length and twice to the depth after subtracting front tape. Tape length excludes waste. Outer dimensions are capped at 100000 mm and thicknesses and trim at 1000 mm as input guards. No presets are seeded.
+
+For a 1000 × 2000 × 600 mm fixture with 18 mm sides, 20 mm horizontal panels, 1 mm tape and 2 mm trim per end, the between-sides option yields two 964 × 600 mm horizontal panels with blanks of 968 × 603 mm. The four front edges use 5928 mm of tape. Full-width assembly instead gives 1960 mm finished side length.
+
+The alpha stores dimensions and calculated outputs together. It does not yet bind catalog materials, separate reusable parameters from project dimensions, compare versions side by side or implement the remaining back, door, hardware and lighting stages above. It is not a production cut list. Use a private copy when migrating. Restore pre-alpha backups through the matching version before upgrading a copy.

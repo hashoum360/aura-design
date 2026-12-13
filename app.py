@@ -1,3 +1,4 @@
+import rules
 import os, security, storage
 import sqlite3, uuid, unicodedata
 from pathlib import Path
@@ -103,6 +104,7 @@ def init():
             )
 
         storage.migrate(c)
+        rules.migrate(c)
 
 
 def language():
@@ -417,6 +419,7 @@ def operations():
     )
 
 
+rules.install(app, connect, language)
 security.install(app, connect, language)
 storage.install(app, lambda: DB)
 init()

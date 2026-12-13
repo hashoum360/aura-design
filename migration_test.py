@@ -3,6 +3,8 @@
 import importlib.util
 import os
 import sys
+import subprocess
+import sqlite3
 import tempfile
 from pathlib import Path
 from shutil import copyfile
@@ -58,10 +60,36 @@ with tempfile.TemporaryDirectory() as tmp:
     assert len(before["price_history"]) == len(before["service_price_history"]) == 2
     assert before["suppliers"][0][-1] == 0
     os.environ["AURA_DB"] = str(legacy.DB)
+    if len(sys.argv) > 2:
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                """import app; c=app.connect(); c.execute("INSERT INTO users VALUES('fixture','unused','viewer',NULL)"); c.commit()""",
+            ],
+            cwd=sys.argv[2],
+            check=True,
+        )
+        with sqlite3.connect(legacy.DB) as c:
+            assert rows(c) == before
+            assert (
+                c.execute(
+                    "SELECT count(*) FROM sqlite_master WHERE name='rule_sets'"
+                ).fetchone()[0]
+                == 0
+            )
     import app
 
     app.init()
     with app.connect() as c:
+        if len(sys.argv) > 2:
+            assert tuple(c.execute("SELECT * FROM users").fetchone()) == (
+                "fixture",
+                "unused",
+                "viewer",
+                None,
+            )
+            assert c.execute("SELECT count(*) FROM rule_sets").fetchone()[0] == 0
         assert rows(c) == before
         assert not c.execute("PRAGMA foreign_key_check").fetchall()
         assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"

@@ -313,6 +313,89 @@ class AuraDesignTests(unittest.TestCase):
             snapshot(wrong, site.DB, True)
         self.assertEqual(site.DB.read_bytes(), before)
 
+    fixture = dict(
+        name_ar="هيكل",
+        name_en="Frame",
+        joint="between",
+        width="1000",
+        height="2000",
+        depth="600",
+        side="18",
+        rail="20",
+        edge="1",
+        trim="2",
+        action="save",
+    )
+
+    def test_rule_dimensions(self):
+        from rules import evaluate
+
+        r = evaluate(self.fixture)
+        self.assertEqual(r["tape"], 59280)
+        self.assertEqual(r["panels"][1]["blank_length"], 9680)
+        self.assertEqual(r["panels"][0]["blank_depth"], 6030)
+        full = evaluate(dict(self.fixture, joint="full", rail="20.1", edge="0"))
+        self.assertEqual(full["panels"][0]["length"], 19598)
+        self.assertEqual(full["panels"][1]["length"], 10000)
+        self.assertEqual(full["tape"], 0)
+        for key, value in [
+            ("joint", "bad"),
+            ("trim", "-1"),
+            ("side", "1.01"),
+            ("width", "36"),
+            ("height", "40"),
+            ("edge", "600"),
+            ("rail", "0"),
+        ]:
+            with self.assertRaises(ValueError):
+                evaluate(dict(self.fixture, **{key: value}))
+
+    def test_rule_permissions_and_conflicts(self):
+        def role(value):
+            with site.connect() as c:
+                c.execute("UPDATE users SET role=?", (value,))
+
+        role("editor")
+        self.assertEqual(self.post("/rules", self.fixture).status_code, 302)
+        publish = dict(action="publish", draft="1", generation="1")
+        self.assertEqual(self.post("/rules", publish).status_code, 403)
+        role("admin")
+        self.assertEqual(self.post("/rules", publish).status_code, 302)
+        self.assertEqual(self.post("/rules", publish).status_code, 409)
+        self.assertEqual(
+            self.post(
+                "/rules", dict(self.fixture, draft="1", generation="1")
+            ).status_code,
+            409,
+        )
+        role("viewer")
+        self.assertEqual(self.post("/rules", self.fixture).status_code, 403)
+        self.assertEqual(self.client.get("/rules?draft=1").status_code, 403)
+        self.assertIn(b"964.0", self.client.get("/rules?revision=1").data)
+
+    def test_rule_history_restore(self):
+        from storage import snapshot
+
+        self.post("/rules", self.fixture)
+        self.post("/rules", dict(action="publish", draft="1", generation="1"))
+        site.init()
+        path = site.DB.with_name("history.db")
+        snapshot(site.DB, path)
+        self.post("/rules", dict(self.fixture, draft="1", generation="2", joint="full"))
+        self.post("/rules", dict(action="publish", draft="1", generation="3"))
+        self.assertEqual(self.count("rule_revisions"), 2)
+        for number, length in [(1, b"964.0"), (2, b"1000.0")]:
+            self.assertIn(length, self.client.get(f"/rules?revision={number}").data)
+        with site.connect() as c:
+            for sql in [
+                "UPDATE rule_revisions SET payload='{}'",
+                "DELETE FROM rule_revisions",
+            ]:
+                with self.assertRaises(sqlite3.IntegrityError):
+                    c.execute(sql)
+        snapshot(path, site.DB, True)
+        self.assertEqual(self.count("rule_revisions"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
