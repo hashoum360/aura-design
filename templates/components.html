@@ -1,6 +1,12 @@
 <h3>{{'مكونات اختيارية' if ar else 'Optional components'}}</h3>
 <p>{{'اترك المجموعة فارغة لتجاوزها، أو أكمل كل حقولها. المفصلات تتطلب أبوابًا. المقاسات بالملليمتر.' if ar else 'Leave a group blank or complete all its fields. Hinges require doors. Dimensions in mm.'}}</p>
+<fieldset><legend>{{'التقسيم الداخلي' if ar else 'Interior layout'}}</legend>
+<p>{{'قسم واحد افتراضيًا. اترك الأرفف أو الأدراج فارغة لإلغائها. تتكرر الأرفف والأدراج في كل قسم. سُمك الفاصل كالجانب، وسُمك الرف والواجهة كالسقف.' if ar else 'One bay by default. Leave shelves or drawers blank to omit. Counts repeat in each bay. Dividers use side thickness. Shelves and faces use top thickness.'}}</p>
+<div class="grid">
+{% for k in ['bays','shelves'] %}<label>{{options[k][i]}}<input type="number" min="1" max="{{12 if k=='bays' else 24}}" name="{{k}}" value="{{values.get(k,'')}}"></label>{% endfor %}
+</div></fieldset>
 {% for title,keys in [
+(('الأدراج الداخلية','Inset drawers'),['drawers','face_height','drawer_gap','box_height','box_depth','wall','floor','slide']),
 (('ظهر خارجي','Applied back'),['back_thickness','back_inset']),
 (('أبواب تغطي الواجهة','Overlay doors'),['doors','door_thickness','gap']),
 (('مفصلات','Hinges'),['threshold','low','high']),

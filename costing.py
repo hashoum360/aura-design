@@ -5,6 +5,7 @@ import re
 
 # label, source, required unit
 BINDINGS = {
+    "slides": (("مجاري الأدراج", "Drawer slides"), "materials", "set"),
     "hinges": (("المفصلات", "Hinges"), "materials", "piece"),
     "brackets": (("زوايا التجميع", "Brackets"), "materials", "piece"),
     "lighting": (("الإضاءة", "Lighting"), "materials", "m"),

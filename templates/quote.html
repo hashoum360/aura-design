@@ -23,6 +23,11 @@ footer{margin-top:13mm}
 <tr><td>{{'العرض × الارتفاع × عمق الهيكل' if ar else 'Width × height × carcass depth'}}</td><td dir="ltr">{{size}} mm</td></tr>
 <tr><td>{{'عدد الأبواب' if ar else 'Doors'}}</td><td>{{doors}}</td></tr>
 <tr><td>{{'الظهر الخارجي' if ar else 'Applied back'}}</td><td>{{('مشمول' if ar else 'Included') if back else ('غير مشمول' if ar else 'Excluded')}}</td></tr>
+{% if interior %}
+<tr><td>{{'الأقسام' if ar else 'Bays'}}</td><td>{{interior.bays}}</td></tr>
+<tr><td>{{'إجمالي الأرفف' if ar else 'Total shelves'}}</td><td>{{interior.bays*interior.shelves}}</td></tr>
+<tr><td>{{'إجمالي الأدراج' if ar else 'Total drawers'}}</td><td>{{interior.bays*interior.drawers}}</td></tr>
+{% endif %}
 </table>
 <section>{{'الإجمالي قبل الضريبة' if ar else 'Total before tax'}}<strong dir="ltr">EGP {{price}}</strong></section>
 <footer>{{'يرجى ذكر رقم العرض عند التواصل لتأكيد المقاسات والمواصفات وموعد التسليم.' if ar else 'Please reference the quotation number when confirming dimensions, specifications and delivery.'}}</footer>

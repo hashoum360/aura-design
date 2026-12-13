@@ -3,6 +3,7 @@
 import json
 import costing
 import documents
+import interior
 import re
 from flask import abort, g, redirect, render_template, request, url_for
 
@@ -81,6 +82,7 @@ def evaluate(data):
 
 
 OPTIONS = {
+    **interior.FIELDS,
     "back_thickness": ("سمك الظهر الخارجي", "Applied back thickness"),
     "back_inset": ("تراجع الظهر من كل طرف", "Back margin per edge"),
     "doors": ("عدد الأبواب الخارجية", "Overlay door count"),
@@ -96,12 +98,13 @@ OPTIONS = {
     "lights": ("عدد مسارات الإضاءة الأفقية", "Horizontal lighting runs"),
     "offset": ("تراجع الإضاءة من كل طرف", "Lighting setback at each end"),
 }
-COUNTS = {"doors", "low", "high", "corners", "lights"}
+COUNTS = {"bays", "shelves", "drawers", "doors", "low", "high", "corners", "lights"}
 PARTS = {
     "side": ("الجوانب", "Sides"),
     "rail": ("السقف والقاعدة", "Top and bottom"),
     "back": ("الظهر", "Back"),
     "door": ("الأبواب", "Doors"),
+    **interior.PARTS,
 }
 
 
@@ -196,6 +199,10 @@ def extend(data, result, boards):
         if run <= 0:
             raise ValueError
         totals["lighting"] = run * number("lights")
+    try:
+        interior.build(result, opts, number, extra, panels, totals)
+    except ValueError as exc:
+        raise interior.InvalidInterior from exc
     materials = {}
     for key in PARTS:
         code = data.get(key + "_id")
@@ -282,7 +289,7 @@ def install(app, connect, language):
                     kerf = tenths(form.get("kerf") or "0")
                     result["cost"] = costing.estimate(result, form, available, kerf)
                     result["pricing"] = costing.pricing(result["cost"], form)
-                    result["schema"] = 5
+                    result["schema"] = 6
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
@@ -305,6 +312,13 @@ def install(app, connect, language):
                         return redirect(
                             url_for("rules_page", lang=lang, draft=draft_id)
                         )
+                except interior.InvalidInterior:
+                    result = None
+                    error = (
+                        "تحقق من تساوي عرض الأقسام وخلوص الأدراج ومساحة الأرفف."
+                        if ar
+                        else "Check equal bay widths, drawer clearance and shelf space."
+                    )
                 except costing.InvalidPrice:
                     result = None
                     error = (

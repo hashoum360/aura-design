@@ -69,6 +69,7 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 {% endif %}
 </nav>
 {% endif %}
+{% if result.interior %}{% include 'model.html' %}{% endif %}
 <strong>{{joints[result.joint][i]}}</strong>
 <p>{% for k,v in result.inputs.items() %}{{fields[k][i]}} {{v/10}} · {% endfor %}</p>
 <table>
@@ -84,8 +85,8 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 {% for k,b in result.materials.items() %}
 <p>{{parts[k][i]}} · {{b['name_'+lang]}} #{{b.id}} · {{b.length_mm}} × {{b.width_mm}} × {{b.thickness_mm}} mm</p>
 {% endfor %}
-{% for k,label in [('hinges',('المفصلات','Hinges')),('brackets',('زوايا التجميع','Brackets')),('lighting',('إجمالي طول الإضاءة','Total lighting length'))] %}
-{% if k in result.totals %}<p id="{{k}}">{{label[i]}} · <b>{{result.totals[k]/10 if k=='lighting' else result.totals[k]}}</b> {{'mm' if k=='lighting' else ('قطعة' if ar else 'pcs')}}</p>{% endif %}
+{% for k,label in [('slides',('أطقم المجاري','Slide sets')),('hinges',('المفصلات','Hinges')),('brackets',('زوايا التجميع','Brackets')),('lighting',('إجمالي طول الإضاءة','Total lighting length'))] %}
+{% if k in result.totals %}<p id="{{k}}">{{label[i]}} · <b>{{result.totals[k]/10 if k=='lighting' else result.totals[k]}}</b> {{'mm' if k=='lighting' else units['set' if k=='slides' else 'piece'][i]}}</p>{% endif %}
 {% endfor %}
 {% if result.options %}<details><summary>{{'تفاصيل الحساب' if ar else 'Calculation inputs'}}</summary>
 {% for k,v in result.options.items() %}<p>{{options[k][i]}} · {{v}}</p>{% endfor %}
