@@ -163,14 +163,42 @@ class Interface(unittest.TestCase):
                 click(loc("table button"))
             click(ops)
             click(supplier.locator("tr button"))
+            click(home)
+            f = loc("main section form").first
+            names(f, "Birch")
+            f.locator("[name=category]").select_option("board")
+            f.locator("[name=unit]").select_option("sheet")
+            for k, v in dict(
+                length_mm=2440, width_mm=1220, thickness_mm=18, price=250
+            ).items():
+                f.locator("[name=" + k + "]").fill(str(v))
+            click(f.locator("button").last)
             click(loc('a[href^="/rules?"]'))
             editor = loc("#editor")
             names(editor, "Carcass")
-            editor.locator("select").select_option("between")
+            editor.locator("select[name=joint]").select_option("between")
             for k, v in dict(
-                width=36, height=2000, depth=600, side=18, rail=20, edge=1, trim=2
+                doors=2,
+                gap=2,
+                door_thickness=18,
+                threshold=1996,
+                low=3,
+                high=4,
+                back_thickness=6,
+                back_inset=1,
+                corners=2,
+                lights=2,
+                offset=10,
+                width=36,
+                height=2000,
+                depth=600,
+                side=18,
+                rail=20,
+                edge=1,
+                trim=2,
             ).items():
                 editor.locator("[name=" + k + "]").fill(str(v))
+            editor.locator("[name=side_id]").select_option("2")
             loc("button[value=preview]").click()
             expect(loc("[role=alert]")).to_be_visible()
             expect(editor.locator("[name=height]")).to_have_value("2000")
@@ -180,8 +208,12 @@ class Interface(unittest.TestCase):
             click(loc("button[value=save]"))
             click(loc("button[value=publish]"))
             expect(loc("#result")).to_contain_text("968.0 × 603.0")
+            for value in ["1996.0 × 497.0", "1998.0 × 998.0", "Birch"]:
+                expect(loc("#result")).to_contain_text(value)
+            for k, v in dict(hinges="6", brackets="8", lighting="1888.0").items():
+                expect(loc("#" + k + " b")).to_have_text(v)
             click(loc('a[href$="draft=1"]'))
-            editor.locator("select").select_option("full")
+            editor.locator("select[name=joint]").select_option("full")
             click(loc("button[value=save]"))
             expect(loc("#result")).to_contain_text("1000.0 × 600.0")
             click(loc('a[href$="revision=1"]'))
