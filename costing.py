@@ -5,6 +5,8 @@ import re
 
 # label, source, required unit
 BINDINGS = {
+    "rods": (("ماسورة تعليق", "Clothes rail"), "materials", "m"),
+    "supports": (("طقم حوامل لكل ماسورة", "Support set per rail"), "materials", "set"),
     "slides": (("مجاري الأدراج", "Drawer slides"), "materials", "set"),
     "hinges": (("المفصلات", "Hinges"), "materials", "piece"),
     "brackets": (("زوايا التجميع", "Brackets"), "materials", "piece"),
@@ -105,6 +107,7 @@ def _trial(board, blanks, kerf, vertical, layout=None):
             layout[sheet].append(
                 dict(
                     part=label[0] if label else "",
+                    bay=label[1] if len(label) > 1 else None,
                     x=left,
                     y=top,
                     w=x,
@@ -138,12 +141,16 @@ def estimate(result, form, available, kerf):
     for panel in result["panels"]:
         key = panel["part"]
         if key not in materials:
-            missing.append(key)
+            if key not in missing:
+                missing.append(key)
             continue
         board = materials[key]
         stock[board["id"]] = board
         batches[board["id"]].extend(
-            [(panel["blank_length"], panel["blank_depth"], key)] * panel["qty"]
+            [
+                (panel["blank_length"], panel["blank_depth"], key, bay)
+                for bay in panel.get("destinations", [None] * panel["qty"])
+            ]
         )
     for code, blanks in batches.items():
         board = stock[code]

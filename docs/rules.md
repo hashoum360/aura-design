@@ -106,3 +106,29 @@ On /rules choose equal bays, shelves per bay and optional inset drawers. Preview
 - One bay and no shelves or drawers remain the default. Bays share one layout. Limits are 12 bays, 24 shelves and 12 drawers per bay, with at most 360 shelf and drawer parts in total. Verify spans, hardware clearances and construction against supplier specifications before fabrication.
 
 Schema 6 adds interior dimensions without changing the SQLite schema or recalculating existing revisions. Local verification passed 32 backend tests, both upgrade paths and two Chromium flows. A two-bay fixture with four shelves, two drawers and two overlay doors generated 23 blanks. Both quotation languages were inspected. Further work includes independent bay layouts, finish selection and physical clearance checks.
+
+## 0.5.0-alpha.7 · mixed interiors and finishes
+
+![Two bays with a hanging rail on the left and shelves and drawers on the right](mixed-bays.png)
+
+The /rules editor numbers bays left to right in both languages. Blank counts inherit global values. Enter zero to remove shelves or drawers from a bay. Each bay has its own opening heights. Clear widths remain equal. All drawers share one box specification. Recheck hardware and board bindings when removing an entire component type.
+
+Enter a rail centre distance measured down from the underside of the top panel to place a clothes rail in a bay. Supply a common diameter and a deduction per end. The rail must fit inside the top opening. One rail uses the clear bay width less both deductions, charged in metres, plus one set of supports. If either price is missing the selling price is withheld. Rail quantities are separate from sheet blanks. Verify bracket fit, hanging space, door movement and load rating in the workshop.
+
+Body and front palettes are independent. Matte, satin and grain treatments are illustrative. Changing these settings does not change catalog selections, prices or cutting grain constraints. Preview or save to refresh. Published schema 7 revisions retain per-bay overrides, calculated openings and finish choices. Earlier uniform revisions keep their original layout. Customer quotations use summed shelf and drawer counts and include the number of rails.
+
+Verification covered 35 backend tests, both database upgrade paths and two Chromium language flows. A 473 mm opening with two 5 mm deductions requires a 463 mm rail. The sample shown above has one rail, two shelves, two drawers and two overlay doors hidden for the interior view. It produced 21 sheet blanks. Both quotation languages were visually inspected.
+
+## 0.5.0-alpha.8 · adjustable bay widths and shelf heights
+
+![Front elevation with a movable divider and shelf handles](adjust-bays.png)
+
+In /rules, enter clear widths in mm from left to right. Sides and dividers occupy (bay count + 1) × side thickness. If all widths are filled they must exactly match the remaining space. If some are blank they share the remainder, assigning leftover tenths to earlier blank bays. Leaving all widths blank retains the earlier exact equal-width rule. A 1000 mm cabinet with two bays and 18 mm panels has 946 mm clear. Setting the first bay to 400 leaves 546 for the second.
+
+For each shelf, enter the clear opening immediately above it in mm, top down. Separate values with commas or Arabic commas. The final opening uses the remaining height after shelf thicknesses and the drawer stack. Leave the field blank for even spacing. No gap may be zero and the clothes rail must fit in the first opening.
+
+Preview a draft, select 2D and hide overlay doors. Drag the green grips, or focus one and use an arrow key for 1 mm or Shift + arrow for 10 mm. A divider changes the two adjacent widths. A shelf changes its two adjacent openings. Dropping submits a preview, without saving or publishing. Preview edited fields before dragging. Correct invalid combinations in the form and save the draft to retain the changes. Published revisions remain read-only.
+
+Schema 8 retains each width and opening. Panels of identical type and size share a row and retain per-piece bay numbers in the layout, workshop and final CSV column. Blank bay cells indicate shared carcass parts. Each material binding must fit every size of the part. Overlay doors remain evenly divided across the whole cabinet, independently of interior divisions. Check door and drawer interference before production.
+
+Local validation passed 38 backend checks, both migration paths and Chromium in Arabic and English. Browser coverage includes dragging both handle types, saving, publishing and checking 21 workshop blanks. Calculations cover asymmetric shelf and drawer sizes, rail clearance, material fit, trim, destination numbering and rejection of inconsistent dimensions.

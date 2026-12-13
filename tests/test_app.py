@@ -795,6 +795,137 @@ class AuraDesignTests(unittest.TestCase):
         self.assertNotIn("slides", cost["missing"])
         self.assertIn("bottom", cost["missing"])
 
+    def test_section_overrides_and_rail(self):
+        from costing import estimate
+
+        result = self.interior_example(
+            bay_1_shelves="0",
+            bay_1_drawers="0",
+            bay_1_rod="80",
+            rod_diameter="25",
+            rod_inset="5",
+            finish="wood",
+        )
+        layout = result["interior"]
+        self.assertEqual(layout["total_drawers"], 1)
+        self.assertEqual(layout["total_shelves"], 2)
+        self.assertEqual(layout["sections"][0]["openings"], [19600])
+        self.assertEqual(layout["sections"][1]["shelves"], 2)
+        self.assertEqual(result["totals"]["slides"], 1)
+        self.assertEqual(result["totals"]["rods"], 4630)
+        self.assertEqual(result["totals"]["supports"], 1)
+        self.assertEqual(sum(p["qty"] for p in result["panels"]), 13)
+        cost = estimate(result, {}, {}, 0)
+        self.assertTrue({"rods", "supports"}.issubset(cost["missing"]))
+        cost = estimate(
+            result,
+            dict(cost_rods="1", cost_supports="2"),
+            dict(
+                rods={"1": dict(id=1, price_minor=10000)},
+                supports={"2": dict(id=2, price_minor=500)},
+            ),
+            0,
+        )
+        self.assertEqual(cost["total"], 5130)
+
+    def test_section_validation(self):
+        from interior import InvalidInterior
+
+        for change in [
+            dict(bay_1_drawers="-1"),
+            dict(bay_1_shelves="25"),
+            dict(bay_2_drawers="12"),
+            dict(finish="unknown"),
+            dict(body_color="unexpected"),
+            dict(bay_1_rod="50"),
+        ]:
+            with self.assertRaises(InvalidInterior):
+                self.interior_example(**change)
+        for center, inset in [("12.5", "0"), ("600", "5"), ("80", "237")]:
+            with self.assertRaises(InvalidInterior):
+                self.interior_example(
+                    bay_1_rod=center, rod_diameter="25", rod_inset=inset
+                )
+
+    def test_rail_only_bay_and_empty_override(self):
+        from rules import evaluate, extend
+
+        data = dict(
+            self.fixture,
+            bays="2",
+            bay_1_rod="100",
+            rod_diameter="25",
+            rod_inset="0",
+            bay_2_shelves="2",
+        )
+        result = extend(data, evaluate(data), {})
+        self.assertEqual(result["totals"], dict(rods=4730, supports=1))
+        self.assertEqual(result["interior"]["total_drawers"], 0)
+        self.assertEqual(result["interior"]["total_shelves"], 2)
+
+    def test_mixed_widths_and_openings(self):
+        result = self.interior_example(
+            bay_1_width="400",
+            bay_1_heights="300، 400",
+            bay_2_rod="100",
+            rod_diameter="25",
+            rod_inset="5",
+        )
+        left, right = result["interior"]["sections"]
+        self.assertEqual([left["width"], right["width"]], [4000, 5460])
+        self.assertEqual(left["openings"], [3000, 4000, 10360])
+        self.assertEqual(right["rod_length"], 5360)
+        self.assertEqual(result["totals"]["lighting"], 9060)
+        lengths = [p["length"] for p in result["panels"] if p["part"] == "shelf"]
+        self.assertEqual(lengths, [4000, 5460])
+        self.assertEqual(result["tape"], self.interior_example()["tape"])
+
+    def test_reject_bad_bay_sizes(self):
+        from interior import InvalidInterior
+
+        for change in [
+            dict(bay_1_width="400", bay_2_width="545"),
+            dict(bay_1_width="946"),
+            dict(bay_1_width="50"),
+            dict(bay_1_heights="300"),
+            dict(bay_1_heights="800,936"),
+            dict(
+                bay_1_heights="80,200", bay_1_rod="70", rod_diameter="25", rod_inset="5"
+            ),
+        ]:
+            with self.subTest(change=change), self.assertRaises(InvalidInterior):
+                self.interior_example(**change)
+
+    def test_unequal_shelf_stock_and_destinations(self):
+        from rules import evaluate, extend
+        from costing import estimate
+        from documents import cut_csv
+        import csv
+
+        data = dict(
+            self.fixture, bays="2", shelves="1", bay_1_width="400", shelf_id="1"
+        )
+        board = dict(
+            id=1,
+            thickness_mm=20,
+            width_mm=610,
+            length_mm=500,
+            price_minor=1000,
+            grain=1,
+        )
+        with self.assertRaises(ValueError):
+            extend(data, evaluate(data), {"1": board})
+        board["length_mm"] = 1000
+        result = extend(data, evaluate(data), {"1": board})
+        result["cost"] = estimate(result, {}, {}, 30)
+        self.assertEqual(result["cost"]["total"], 1000)
+        from rules import PARTS
+
+        rows = list(
+            csv.reader(cut_csv(result, PARTS, "en").decode("utf-8-sig").splitlines())
+        )
+        self.assertEqual({r[-1]: r[6] for r in rows[1:]}, {"1": "404.0", "2": "550.0"})
+
 
 if __name__ == "__main__":
     unittest.main()

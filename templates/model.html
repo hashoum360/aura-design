@@ -5,16 +5,33 @@
 .surface{box-sizing:border-box;border:.5px solid #5a473e66;backface-visibility:hidden}
 #model-tools{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
 #model-tools input{width:auto;display:inline-block;vertical-align:middle}
+.grip{position:absolute;background:#146359;border:2px solid white;box-shadow:0 1px 4px #0005;border-radius:6px;padding:0;margin:0;touch-action:none;transform:translate(-50%,-50%);z-index:2}
+.grip.x{width:14px;height:36px;cursor:ew-resize}
+.grip.y{height:14px;width:36px;cursor:ns-resize}
+.grip:focus,.grip:hover{background:#ad5416}
 </style>
-<h2>{{'معاينة الخزانة' if ar else 'Wardrobe preview'}}</h2>
+<h2 id="front-view">{{'معاينة الخزانة' if ar else 'Wardrobe preview'}}</h2>
 <div id="model-tools">
 <button type="button" id="front">2D</button><button type="button" id="perspective">3D</button>
 <label>{{'زاوية العرض' if ar else 'View angle'}} <input type="range" min="-65" max="65" value="-26" id="angle" dir="ltr"></label>
-{% if result.interior.drawers %}<label><input type="checkbox" id="pull"> {{'سحب الأدراج السفلية' if ar else 'Open bottom drawers'}}</label>{% endif %}
+{% if result.interior.total_drawers|default(result.interior.drawers) %}<label><input type="checkbox" id="pull"> {{'سحب الأدراج السفلية' if ar else 'Open bottom drawers'}}</label>{% endif %}
 {% if result.options.doors %}<label><input type="checkbox" id="doors-visible"> {{'إظهار الأبواب' if ar else 'Show doors'}}</label>{% endif %}
 </div>
-<div id="model-stage" role="img" aria-label="{{'نموذج الخزانة' if ar else 'Wardrobe model'}}"><div id="cabinet"></div></div>
-<p>{{'عرض القسم الصافي' if ar else 'Clear bay width'}} {{result.interior.bay/10}} mm · {{'ارتفاعات الفتحات من أعلى' if ar else 'Opening heights from top'}} {% for height in result.interior.openings %}{{height/10}}{{' / ' if not loop.last}}{% endfor %} mm</p>
+{% if writer and not revision %}
+<p>{{'في العرض الأمامي 2D، اسحب الفاصل أو الرف لتعديل المقاسات. تُحدّث المعاينة بعد الإفلات. اضغط حفظ المسودة للاحتفاظ بالتعديل.' if ar else 'In 2D, drag a divider or shelf to resize. Dropping refreshes the preview. Save the draft to keep changes.'}}</p>
+<output id="drag-status" aria-live="polite"></output>
+{% endif %}
+<div id="model-stage" role="group"  aria-label="{{'نموذج الخزانة' if ar else 'Wardrobe model'}}"><div id="cabinet"></div></div>
+{% if result.schema<8 %}<p>{{'عرض القسم الصافي' if ar else 'Clear bay width'}} {{result.interior.bay/10}} mm</p>{% endif %}
+{% if result.interior.sections %}
+<table id="bay-summary">
+<tr>{% for a,b in [('القسم','Bay'),('العرض مم','Width mm'),('الأرفف','Shelves'),('الأدراج','Drawers'),('الفتحات من أعلى مم','Openings from top mm'),('طول الماسورة مم','Rail length mm')] %}<th>{{a if ar else b}}</th>{% endfor %}</tr>
+{% for bay in result.interior.sections %}<tr><td>{{loop.index}}</td><td>{{bay.width|default(result.interior.bay)/10}}</td><td>{{bay.shelves}}</td><td>{{bay.drawers}}</td><td dir="ltr">{% for height in bay.openings %}{{height/10}}{{' / ' if not loop.last}}{% endfor %}</td><td>{{bay.rod_length/10 if bay.rod else '—'}}</td></tr>{% endfor %}
+</table>
+{% if result.interior.rods %}<p>{{'إجمالي المواسير بالمتر' if ar else 'Total rails in metres'}} {{result.totals.rods/10000}} · {{'أطقم الحوامل' if ar else 'Support sets'}} {{result.totals.supports}}</p>{% endif %}
+{% else %}
+<p>{{'ارتفاعات الفتحات من أعلى' if ar else 'Opening heights from top'}} {% for height in result.interior.openings %}{{height/10}}{{' / ' if not loop.last}}{% endfor %}</p>
+{% endif %}
 <p>{{'سُمك الشريط يُخصم من الحواف الأربع لواجهة الدرج ومن مقدمة الفاصل والرف. الإضاءة لكل قسم. راجع خلوص المفصلات قبل التنفيذ.' if ar else 'Tape covers all four drawer face edges and divider and shelf fronts. Lighting repeats per bay. Verify hinge clearance before fabrication.'}}</p>
 <script id="model-data" type="application/json">{{[result.inputs,result.interior,result.options,result.joint]|tojson}}</script>
 <script defer src="/static/model.js"></script>

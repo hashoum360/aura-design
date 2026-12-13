@@ -47,6 +47,7 @@ def cut_csv(data, parts, lang):
             "دوران بالدرجات",
             "عروق ثابتة",
             "عرض القطع مم",
+            "القسم",
         ]
         if ar
         else [
@@ -62,6 +63,7 @@ def cut_csv(data, parts, lang):
             "Rotation deg",
             "Fixed grain",
             "Kerf mm",
+            "Bay",
         ]
     )
     for line in data["cost"]["lines"]:
@@ -81,6 +83,7 @@ def cut_csv(data, parts, lang):
                         90 if p["rotated"] else 0,
                         board["grain"],
                         data["cost"]["kerf"] / 10,
+                        p.get("bay") or "",
                     ]
                 )
     return buf.getvalue().encode("utf-8-sig")

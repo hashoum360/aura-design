@@ -25,8 +25,9 @@ footer{margin-top:13mm}
 <tr><td>{{'الظهر الخارجي' if ar else 'Applied back'}}</td><td>{{('مشمول' if ar else 'Included') if back else ('غير مشمول' if ar else 'Excluded')}}</td></tr>
 {% if interior %}
 <tr><td>{{'الأقسام' if ar else 'Bays'}}</td><td>{{interior.bays}}</td></tr>
-<tr><td>{{'إجمالي الأرفف' if ar else 'Total shelves'}}</td><td>{{interior.bays*interior.shelves}}</td></tr>
-<tr><td>{{'إجمالي الأدراج' if ar else 'Total drawers'}}</td><td>{{interior.bays*interior.drawers}}</td></tr>
+<tr><td>{{'إجمالي الأرفف' if ar else 'Total shelves'}}</td><td>{{interior.total_shelves|default(interior.bays*interior.shelves)}}</td></tr>
+<tr><td>{{'إجمالي الأدراج' if ar else 'Total drawers'}}</td><td>{{interior.total_drawers|default(interior.bays*interior.drawers)}}</td></tr>
+{% if interior.rods %}<tr><td>{{"مواسير التعليق" if ar else "Clothes rails"}}</td><td>{{interior.rods}}</td></tr>{% endif %}
 {% endif %}
 </table>
 <section>{{'الإجمالي قبل الضريبة' if ar else 'Total before tax'}}<strong dir="ltr">EGP {{price}}</strong></section>

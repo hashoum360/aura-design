@@ -61,7 +61,7 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 {% if result.pricing and result.pricing.sale is defined and not result.cost.missing %}
 <a id="quote" href="/revisions/{{revision.id}}/quote.pdf?lang={{lang}}">{{'عرض سعر للعميل' if ar else 'Customer quotation'}} PDF</a>
 {% endif %}
-{% if result.schema>=5 and result.materials|length==result.panels|length %}
+{% if result.schema>=5 and result.materials|length==result.panels|map(attribute="part")|unique|list|length %}
 <a id="workshop" href="/revisions/{{revision.id}}/workshop?lang={{lang}}">{{'مخططات التقطيع' if ar else 'Sheet layouts'}}</a>
 <a id="csv" href="/revisions/{{revision.id}}/cuts.csv?lang={{lang}}">{{'قائمة القطع' if ar else 'Cut list'}} CSV</a>
 {% else %}
@@ -75,7 +75,7 @@ button[value=save]{background:#11705e}td,th{padding:.6rem;border-bottom:1px soli
 <table>
 <tr>{% for a,e in [('القطعة','Part'),('العدد','Qty'),('السُمك','Thickness'),('النهائي','Finished'),('القطع','Blank'),('المعادلة','Formula')] %}<th>{{a if ar else e}}</th>{% endfor %}</tr>
 {% for panel in result.panels %}
-<tr><td>{{parts[panel.part|default(['side','rail'][loop.index0])][i]}}</td><td>{{panel.qty|default(2)}}</td><td>{{panel.thickness/10}}</td>
+<tr><td>{{parts[panel.part|default(['side','rail'][loop.index0])][i]}}{% if panel.destinations %} · #{{panel.destinations|unique|join(", ")}}{% endif %}</td><td>{{panel.qty|default(2)}}</td><td>{{panel.thickness/10}}</td>
 <td dir="ltr">{{panel.length/10}} × {{panel.depth/10}}</td>
 <td dir="ltr">{{panel.blank_length/10}} × {{panel.blank_depth/10}}</td><td dir="ltr">{{panel.formula}}</td></tr>
 {% endfor %}
