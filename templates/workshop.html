@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="{{lang}}" dir="{{'rtl' if ar else 'ltr'}}">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Aura Design · {{rid}}</title>
+<style>
+body{margin:2rem auto;max-width:960px;padding:0 1rem;color:#19384a;font:16px/1.6 system-ui;background:#f4f7f7}
+a{color:#146659;margin-inline-end:1rem}article{background:white;padding:1.2rem;border-radius:12px;margin:1rem 0}
+svg{width:100%;max-height:55vh;display:block}table{width:100%;border-collapse:collapse}th,td{padding:.45rem;border-bottom:1px solid #d4dedf;text-align:start}
+.scroll{overflow:auto}small{color:#365d66}h2{font-size:1.1rem}
+@media print{nav{display:none}body{margin:0;font-size:10pt;background:white}article{break-before:page;padding:0}article:first-of-type{break-before:auto}tr{break-inside:avoid}svg{max-height:100mm}.scroll{overflow:visible}}
+</style>
+<nav><a href="/rules?lang={{lang}}&revision={{rid}}">{{'العودة للنسخة' if ar else 'Back to revision'}}</a>
+<a href="?lang={{'en' if ar else 'ar'}}">{{'English' if ar else 'العربية'}}</a>
+<a href="cuts.csv?lang={{lang}}">{{'تنزيل قائمة القطع' if ar else 'Download cut list'}} CSV</a></nav>
+<h1>{{data['name_'+lang]}} · #{{rid}}</h1>
+<p>{{'المقاسات بالملليمتر من أعلى اليسار، وتشمل سماحية القطع. راجع المخطط قبل التنفيذ.' if ar else 'Blank dimensions in mm from the top left, including trim. Verify before cutting.'}}
+{{'عرض القطع' if ar else 'Kerf'}} {{data.cost.kerf/10}} mm</p>
+{% for line in data.cost.lines if line.key=='stock' %}
+{% set b=line.item %}
+{% for sheet in line.layout %}
+<article>
+<h2>{{b['name_'+lang]}} #{{b.id}} · {{'لوح' if ar else 'Sheet'}} {{loop.index}} / {{loop.length}}</h2>
+<p><bdi dir="ltr">{{b.length_mm}} × {{b.width_mm}} × {{b.thickness_mm}} mm</bdi> · {{('العروق أفقية' if ar else 'Horizontal grain') if b.grain else ('التدوير متاح' if ar else 'Rotation allowed')}}</p>
+<svg dir="ltr" role="img" aria-label="{{'مخطط اللوح' if ar else 'Sheet layout'}} {{loop.index}}" viewBox="0 0 {{b.length_mm*10}} {{b.width_mm*10}}">
+<rect width="100%" height="100%" fill="#e4eaeb"/>
+{% for p in sheet %}
+<rect class="blank" x="{{p.x}}" y="{{p.y}}" width="{{p.w}}" height="{{p.h}}" stroke="#183343" stroke-width="1" vector-effect="non-scaling-stroke" fill="{{dict(side='#91cdbb',rail='#edc079',door='#abc5e9',back='#c9b7da')[p.part]}}"/>
+<text x="{{p.x+p.w/2}}" y="{{p.y+p.h/2}}" text-anchor="middle" dominant-baseline="central" font-size="{{[p.w/4,p.h/3,b.length_mm*0.4]|min}}" fill="#183343">{{loop.index}}</text>
+{% endfor %}
+</svg>
+<div class="scroll"><table>
+<tr><th>#</th><th>{{'القطعة' if ar else 'Part'}}</th><th>X</th><th>Y</th><th>{{'العرض × الارتفاع' if ar else 'Width × height'}}</th><th>{{'الدوران' if ar else 'Rotation'}}</th></tr>
+{% for p in sheet %}
+<tr><td>{{loop.index}}</td><td>{{parts[p.part][0 if ar else 1]}}</td><td>{{p.x/10}}</td><td>{{p.y/10}}</td><td dir="ltr">{{p.w/10}} × {{p.h/10}}</td><td>{{90 if p.rotated else 0}}°</td></tr>
+{% endfor %}
+</table></div>
+</article>
+{% endfor %}
+{% endfor %}
+</html>

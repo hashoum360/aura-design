@@ -52,27 +52,32 @@ def choices(c):
     return {key: groups[table, unit] for key, (_, table, unit) in BINDINGS.items()}
 
 
-def pack(board, blanks, kerf):
+def pack(board, blanks, kerf, layout=None):
     """Keep the least sheet count across two sort orders and both split axes."""
     area_order = sorted(blanks, key=lambda p: p[0] * p[1], reverse=True)
-    long_order = sorted(area_order, key=max, reverse=True)
-    return min(
-        _trial(board, order, kerf, vertical)
-        for order in (area_order, long_order)
-        for vertical in (False, True)
-    )
+    long_order = sorted(area_order, key=lambda p: max(p[:2]), reverse=True)
+    best = None
+    for order in (area_order, long_order):
+        for vertical in (False, True):
+            sheets = []
+            trial = _trial(board, order, kerf, vertical, sheets)
+            if best is None or trial < best:
+                best = trial
+                if layout is not None:
+                    layout[:] = sheets
+    return best
 
 
-def _trial(board, blanks, kerf, vertical):
+def _trial(board, blanks, kerf, vertical, layout=None):
     length, width = board["length_mm"] * 10, board["width_mm"] * 10
     free = []
     sheets = area = 0
-    for a, b in blanks:
+    for a, b, *label in blanks:
         orientations = [(a, b)] if board["grain"] else [(a, b), (b, a)]
         fit = next(
             (
                 (i, x, y)
-                for i, (l, w) in enumerate(free)
+                for i, (l, w, *_) in enumerate(free)
                 for x, y in orientations
                 if x <= l and y <= w
             ),
@@ -90,14 +95,31 @@ def _trial(board, blanks, kerf, vertical):
             if fit is None:
                 raise ValueError
             sheets += 1
-            free.append((length, width))
+            free.append((length, width, 0, 0, sheets - 1))
+            if layout is not None:
+                layout.append([])
         index, x, y = fit
-        l, w = free.pop(index)
+        l, w, left, top, sheet = free.pop(index)
+        if layout is not None:
+            layout[sheet].append(
+                dict(
+                    part=label[0] if label else "",
+                    x=left,
+                    y=top,
+                    w=x,
+                    h=y,
+                    rotated=x != a,
+                )
+            )
         # Keep the two remnants disjoint and deduct kerf on each split.
         if w - y > kerf:
-            free.append((x if vertical else l, w - y - kerf))
+            free.append(
+                (x if vertical else l, w - y - kerf, left, top + y + kerf, sheet)
+            )
         if l - x > kerf:
-            free.append((l - x - kerf, w if vertical else y))
+            free.append(
+                (l - x - kerf, w if vertical else y, left + x + kerf, top, sheet)
+            )
         area += x * y
     return sheets, area, length * width * sheets
 
@@ -120,11 +142,12 @@ def estimate(result, form, available, kerf):
         board = materials[key]
         stock[board["id"]] = board
         batches[board["id"]].extend(
-            [(panel["blank_length"], panel["blank_depth"])] * panel["qty"]
+            [(panel["blank_length"], panel["blank_depth"], key)] * panel["qty"]
         )
     for code, blanks in batches.items():
         board = stock[code]
-        count, used, purchased = pack(board, blanks, kerf)
+        layout = []
+        count, used, purchased = pack(board, blanks, kerf, layout)
         lines.append(
             dict(
                 key="stock",
@@ -133,6 +156,7 @@ def estimate(result, form, available, kerf):
                 qty=str(count),
                 amount=count * board["price_minor"],
                 pieces=len(blanks),
+                layout=layout,
                 used=used,
                 purchased=purchased,
             )
