@@ -1,16 +1,57 @@
-name: Python Flask smoke tests
+name: Aura Design checks
 on:
   push:
+    branches: ['**']
   pull_request:
+permissions:
+  contents: read
 jobs:
-  test:
+  regression:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+    env:
+      AURA_DB: /tmp/aura-test.db
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - run: python -m pip install --upgrade pip
-      - run: pip install -r requirements.txt
-      - run: python -m compileall -q app.py tests
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt
+      - run: python -m compileall -q app.py security.py storage.py tests
       - run: python -m unittest discover -s tests -v
+      - run: |
+          git show 354a7164b6fe07df8acf4cec1f129fc8950a2bea:app.py > "$RUNNER_TEMP/legacy.py"
+          python migration_test.py "$RUNNER_TEMP/legacy.py"
+          mkdir "$RUNNER_TEMP/rc"
+          git archive 7fa5eabd62d7d2748c79295e8421e9ffb47812a9 | tar -x -C "$RUNNER_TEMP/rc"
+          python migration_test.py "$RUNNER_TEMP/legacy.py" "$RUNNER_TEMP/rc"
+      - if: matrix.python == '3.12'
+        run: |
+          python -m pip install 'playwright>=1.50,<2'
+          python -m playwright install --with-deps chromium
+          python browser_test.py -v
+  candidate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev/v0.4.1'
+    needs: regression
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the first passing commit of each explicit 0.4.1 candidate
+        run: |
+          tag="v$(cat VERSION)"
+          [[ "$tag" =~ ^v0\.4\.1-rc\.[1-9][0-9]*$ ]]
+          if ! git show-ref --verify --quiet "refs/tags/$tag"; then
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com tag -a "$tag" -m "Aura Design $tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          fi

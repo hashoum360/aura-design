@@ -1,0 +1,6 @@
+<form method="post" action="/logout" style="display:inline">
+<input type="hidden" name="csrf" value="{{session.csrf}}">
+<input type="hidden" name="lang" value="{{lang}}">
+{{g.user.username}} · <button>{{'خروج' if ar else 'Sign out'}}</button>
+</form>
+<a href="/rules?lang={{lang}}">{{"قواعد التصنيع" if ar else "Manufacturing rules"}}</a>

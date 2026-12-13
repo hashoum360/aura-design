@@ -1,0 +1,196 @@
+"""Run against an isolated local database in both languages."""
+
+import os
+import tempfile
+import threading
+import unittest
+import logging
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright, expect
+from werkzeug.serving import make_server
+
+logging.getLogger("werkzeug").setLevel(logging.ERROR)
+
+
+class Interface(unittest.TestCase):
+    def test_arabic(self):
+        self.flow("ar", "rtl")
+
+    def test_english(self):
+        self.flow("en", "ltr")
+
+    def flow(self, lang, direction):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        os.environ["AURA_DB"] = str(Path(tmp.name) / "ui.db")
+        import app
+
+        app.DB = Path(os.environ["AURA_DB"])
+        app.init()
+        password = "temporary-test-only"
+        result = app.app.test_cli_runner().invoke(
+            args=["user", "owner", "admin"], input=(password + "\n") * 2
+        )
+        self.assertEqual(result.exit_code, 0, result.output)
+        server = make_server("127.0.0.1", 0, app.app)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        errors = []
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+            p = browser.new_page()
+            p.set_default_timeout(4000)
+            p.on("pageerror", lambda e: errors.append(str(e)))
+            p.on(
+                "response",
+                lambda r: (
+                    errors.append(r.url)
+                    if r.status >= 400 and r.status != 422
+                    else None
+                ),
+            )
+            loc = p.locator
+
+            def check():
+                expect(loc("html")).to_have_attribute("lang", lang)
+                expect(loc("body")).to_have_css("direction", direction)
+                expect(loc("[role=alert]:visible")).to_have_count(0)
+
+            def names(f, n):
+                f.locator("[name=name_ar]").fill("اختبار " + n)
+                f.locator("[name=name_en]").fill(n)
+
+            def click(button):
+                with p.expect_navigation():
+                    button.click()
+                check()
+
+            p.goto(f"http://127.0.0.1:{server.server_port}/login")
+            click(loc(f'a[href="?lang={lang}"]'))
+            loc("[name=username]").fill("owner")
+            loc("[name=password]").fill(password)
+            click(loc("button"))
+            click(loc(f'header a[href="/?lang={lang}"]'))
+            ops = loc('a[href^="/operations"]')
+            home = loc('a[href^="/?lang="]').first
+            click(ops)
+            click(loc(f'a[href="?lang={lang}"]').first)
+            supplier = loc("section").nth(0)
+            service = loc("section").nth(1)
+            for section, n in [(supplier, "Vendor"), (service, "Cut")]:
+                f = section.locator("form").first
+                click(f.locator("a"))
+                names(f, n)
+                if n == "Vendor":
+                    f.locator("[name=phone]").fill("123")
+                    f.locator("[name=notes]").fill("note")
+                else:
+                    f.locator("[name=unit]").select_option("piece")
+                    f.locator("[name=supplier_id]").select_option("1")
+                    f.locator("[name=price]").fill("14")
+                click(f.locator("button"))
+                expect(section.locator("tr")).to_contain_text(n)
+                click(section.locator('a[href*="edit="]'))
+                names(f, n + "2")
+                click(f.locator("button"))
+                expect(section.locator("tr")).to_contain_text(n + "2")
+            click(home)
+            f = loc("main section form").first
+            click(f.locator("a"))
+            names(f, "Oak")
+            f.locator("[name=price]").fill("15.25")
+            f.locator("[name=supplier_id]").select_option("1")
+            f.locator("[name=grain]").check()
+            for field in ["length_mm", "width_mm", "thickness_mm"]:
+                f.locator("[name=" + field + "]").fill("18")
+            codes = {}
+            for k in ["unit", "category"]:
+                d = loc("dialog#" + k)
+                op = loc("[data-open=" + k + "]")
+                op.click()
+                d.locator("button").last.click()
+                op.click()
+                names(d, "Piece" if k == "unit" else "Boards")
+                d.locator("button").first.click()
+                expect(d.locator("[role=alert]")).not_to_be_empty()
+                names(d, "Custom" + k)
+                d.locator("button").first.click()
+                expect(d).not_to_be_visible()
+                codes[k] = f.locator("select[name=" + k + "]").input_value()
+                expect(f.locator("[name=name_en]")).to_have_value("Oak")
+                expect(f.locator("[name=grain]")).to_be_checked()
+            click(f.locator("button").last)
+            expect(loc("table")).to_contain_text("Customunit")
+            for k in codes:
+                details = loc("#manage-" + k)
+                row = details.locator("form").last
+                for action in ["rename", "off", "on", "off"]:
+                    details.locator("summary").click()
+                    if action == "rename":
+                        names(row, "Renamed" + k)
+                        click(row.locator("button").first)
+                    else:
+                        click(row.locator("button").last)
+                expect(loc("table")).to_contain_text("Renamed" + k)
+            click(ops)
+            click(supplier.locator("tr button"))
+            expect(service.locator("[name=supplier_id] option")).to_have_count(1)
+            click(service.locator('a[href*="edit="]'))
+            expect(service.locator("[name=supplier_id]")).to_have_value("1")
+            service.locator("[name=price]").fill("16")
+            click(service.locator("form button").first)
+            expect(service.locator("tr")).to_contain_text("Vendor2")
+            click(service.locator('a[href*="history="]'))
+            for value in ["14.00", "16.00"]:
+                expect(loc("section").last).to_contain_text(value)
+            for _ in range(2):
+                click(service.locator("tr button"))
+            click(home)
+            expect(f.locator("[name=supplier_id] option")).to_have_count(1)
+            click(loc('table a[href*="edit="]'))
+            for k, v in dict(
+                codes, supplier_id="1", price="15.25", length_mm="18"
+            ).items():
+                expect(f.locator("[name=" + k + "]")).to_have_value(v)
+            f.locator("[name=price]").fill("22")
+            click(f.locator("button").last)
+            click(loc('table a[href*="history="]'))
+            for value in ["15.25", "22.00"]:
+                expect(loc("section").last).to_contain_text(value)
+            for _ in range(2):
+                click(loc("table button"))
+            click(ops)
+            click(supplier.locator("tr button"))
+            click(loc('a[href^="/rules?"]'))
+            editor = loc("#editor")
+            names(editor, "Carcass")
+            editor.locator("select").select_option("between")
+            for k, v in dict(
+                width=36, height=2000, depth=600, side=18, rail=20, edge=1, trim=2
+            ).items():
+                editor.locator("[name=" + k + "]").fill(str(v))
+            loc("button[value=preview]").click()
+            expect(loc("[role=alert]")).to_be_visible()
+            expect(editor.locator("[name=height]")).to_have_value("2000")
+            editor.locator("[name=width]").fill("1000")
+            click(loc("button[value=preview]"))
+            expect(loc("#result")).to_contain_text("964.0 × 600.0")
+            click(loc("button[value=save]"))
+            click(loc("button[value=publish]"))
+            expect(loc("#result")).to_contain_text("968.0 × 603.0")
+            click(loc('a[href$="draft=1"]'))
+            editor.locator("select").select_option("full")
+            click(loc("button[value=save]"))
+            expect(loc("#result")).to_contain_text("1000.0 × 600.0")
+            click(loc('a[href$="revision=1"]'))
+            expect(loc("#result")).to_contain_text("964.0 × 600.0")
+            click(loc('form[action="/logout"] button'))
+            expect(loc("[name=password]")).to_be_visible()
+            self.assertEqual(errors, [])
+            browser.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
