@@ -24,6 +24,7 @@ def quote_html(row, data, lang):
         size=" × ".join(str(dims[k] / 10) for k in ("width", "height", "depth")),
         doors=int(data.get("options", {}).get("doors", 0)),
         back="back_thickness" in data.get("options", {}),
+        interior=data.get("interior"),
         price=money(data["pricing"]["sale"]),
     )
 

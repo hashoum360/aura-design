@@ -267,6 +267,58 @@ class Interface(unittest.TestCase):
             expect(loc("svg text")).to_have_text(["1", "2", "3", "4"])
             expect(loc("article tr")).to_have_count(5)
             click(loc("nav a").first)
+            click(loc('a[href$="draft=2"]'))
+            for k, v in dict(
+                bays=2,
+                shelves=2,
+                drawers=1,
+                face_height=180,
+                drawer_gap=2,
+                box_height=120,
+                box_depth=400,
+                wall=18,
+                floor=18,
+                slide=13,
+                doors=2,
+                door_thickness=18,
+                gap=2,
+            ).items():
+                editor.locator("[name=" + k + "]").fill(str(v))
+            for k in [
+                "divider",
+                "shelf",
+                "face",
+                "box_side",
+                "box_end",
+                "bottom",
+                "door",
+            ]:
+                editor.locator("[name=" + k + "_id]").select_option("2")
+            click(loc("button[value=save]"))
+            expect(loc("#price-blocked")).to_be_visible()
+            expect(loc("#slides b")).to_have_text("2")
+            expect(loc("#cabinet .divider")).to_have_count(1)
+            expect(loc("#cabinet .shelf")).to_have_count(4)
+            expect(loc("#cabinet .drawer")).to_have_count(2)
+            loc("#pull").check()
+            expect(loc(".box-side")).to_have_count(4)
+            expect(loc(".bottom")).to_have_count(2)
+            if os.getenv("AURA_CAPTURE"):
+                loc("#model-stage").screenshot(
+                    path=Path(os.environ["AURA_CAPTURE"]) / f"model-{lang}.png"
+                )
+            loc("#front").click()
+            expect(loc("#angle")).to_have_value("0")
+            loc("#doors-visible").check()
+            expect(loc("#cabinet .door")).to_have_count(2)
+            loc("#doors-visible").uncheck()
+            loc("#perspective").click()
+            expect(loc("#angle")).to_have_value("-26")
+            click(loc("button[value=publish]"))
+            expect(loc("#cabinet .drawer")).to_have_count(2)
+            click(loc("#workshop"))
+            expect(loc("svg .blank")).to_have_count(23)
+            click(loc("nav a").first)
             click(loc('form[action="/logout"] button'))
             expect(loc("[name=password]")).to_be_visible()
             self.assertEqual(errors, [])

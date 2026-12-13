@@ -730,6 +730,71 @@ class AuraDesignTests(unittest.TestCase):
                 4,
             )
 
+    def interior_example(self, **changes):
+        from rules import evaluate, extend
+
+        data = dict(
+            self.fixture,
+            bays="2",
+            shelves="2",
+            drawers="1",
+            face_height="180",
+            drawer_gap="2",
+            box_height="120",
+            box_depth="400",
+            wall="18",
+            floor="6",
+            slide="13",
+            lights="1",
+            offset="10",
+        )
+        data.update(changes)
+        return extend(data, evaluate(data), {})
+
+    def test_bay_geometry(self):
+        result = self.interior_example()
+        layout = result["interior"]
+        self.assertEqual(layout["bay"], 4730)
+        self.assertEqual(sum(layout["openings"]) + layout["stack"] + 400, 19600)
+        self.assertLessEqual(max(layout["openings"]) - min(layout["openings"]), 1)
+        self.assertEqual(result["totals"], {"slides": 2, "lighting": 9060})
+        self.assertEqual(result["tape"], 123760)
+        parts = {p["part"]: p for p in result["panels"]}
+        self.assertEqual(parts["shelf"]["qty"], 4)
+        self.assertEqual(parts["box_end"]["length"], 4110)
+        self.assertEqual(parts["bottom"]["length"], 4470)
+        self.assertEqual(parts["face"]["blank_length"], 4710)
+        self.assertEqual(sum(p["qty"] for p in result["panels"]), 21)
+
+    def test_invalid_interiors(self):
+        from interior import InvalidInterior
+
+        for change in [
+            dict(width="1000.1"),
+            dict(box_depth="581"),
+            dict(floor="70"),
+            dict(wall="225"),
+            dict(drawers="12"),
+            dict(slide="0"),
+            dict(face_height=""),
+            dict(shelves="25"),
+            dict(offset="238"),
+        ]:
+            with self.subTest(change=change), self.assertRaises(InvalidInterior):
+                self.interior_example(**change)
+
+    def test_slide_set_price(self):
+        from costing import estimate
+
+        result = self.interior_example()
+        self.assertIn("slides", estimate(result, {}, {}, 0)["missing"])
+        cost = estimate(
+            result, {"cost_slides": "3"}, {"slides": {"3": dict(price_minor=1525)}}, 0
+        )
+        self.assertEqual(cost["total"], 3050)
+        self.assertNotIn("slides", cost["missing"])
+        self.assertIn("bottom", cost["missing"])
+
 
 if __name__ == "__main__":
     unittest.main()
