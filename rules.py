@@ -209,16 +209,17 @@ def extend(data, result, boards):
         if not code:
             continue
         board = boards.get(code)
-        if not board or key not in panels:
+        matches = [panel for panel in panels.values() if panel["part"] == key]
+        if not board or not matches:
             raise ValueError
-        panel = panels[key]
-        length, width = panel["blank_length"], panel["blank_depth"]
-        L, W = board["length_mm"] * 10, board["width_mm"] * 10
-        if board["thickness_mm"] * 10 != panel["thickness"] or not (
-            (length <= L and width <= W)
-            or (not board["grain"] and length <= W and width <= L)
-        ):
-            raise ValueError
+        for panel in matches:
+            length, width = panel["blank_length"], panel["blank_depth"]
+            L, W = board["length_mm"] * 10, board["width_mm"] * 10
+            if board["thickness_mm"] * 10 != panel["thickness"] or not (
+                (length <= L and width <= W)
+                or (not board["grain"] and length <= W and width <= L)
+            ):
+                raise ValueError
         materials[key] = board
     result.update(
         schema=2,
@@ -289,7 +290,7 @@ def install(app, connect, language):
                     kerf = tenths(form.get("kerf") or "0")
                     result["cost"] = costing.estimate(result, form, available, kerf)
                     result["pricing"] = costing.pricing(result["cost"], form)
-                    result["schema"] = 7
+                    result["schema"] = 8
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
@@ -315,9 +316,9 @@ def install(app, connect, language):
                 except interior.InvalidInterior:
                     result = None
                     error = (
-                        "تحقق من تساوي عرض الأقسام وخلوص الأدراج ومساحة الأرفف ومقاسات ماسورة التعليق داخل الفتحة العلوية."
+                        "تحقق من مجموع عروض الأقسام وارتفاعات الفتحات وخلوص الأدراج ومساحة الأرفف ومقاسات ماسورة التعليق داخل الفتحة العلوية."
                         if ar
-                        else "Check equal bay widths, drawer clearance, shelf space and rail fit in the top opening."
+                        else "Check bay widths and opening heights, drawer clearance, shelf space and rail fit in the top opening."
                     )
                 except costing.InvalidPrice:
                     result = None

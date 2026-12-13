@@ -351,6 +351,42 @@ class Interface(unittest.TestCase):
             click(loc("#workshop"))
             expect(loc("svg .blank")).to_have_count(21)
             click(loc("nav a").first)
+            click(loc('a[href$="draft=2"]'))
+            loc("#front").click()
+
+            def drag(selector, dx, dy):
+                grip = loc(selector).first
+                grip.scroll_into_view_if_needed()
+                box = grip.bounding_box()
+                x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+                p.mouse.move(x, y)
+                p.mouse.down()
+                p.mouse.move(x + dx, y + dy, steps=5)
+                with p.expect_navigation():
+                    p.mouse.up()
+                check()
+
+            drag(".grip.x", 24, 0)
+            first = float(loc("[name=bay_1_width]").input_value())
+            second = float(loc("[name=bay_2_width]").input_value())
+            self.assertGreater(first, 473)
+            self.assertAlmostEqual(first + second, 946)
+            drag(".grip.y", 0, 12)
+            heights = loc("[name=bay_2_heights]").input_value()
+            self.assertEqual(len(heights.split(",")), 2)
+            if os.getenv("AURA_CAPTURE"):
+                loc("#model-stage").screenshot(
+                    path=Path(os.environ["AURA_CAPTURE"]) / f"drag-{lang}.png"
+                )
+            click(loc("button[value=save]"))
+            expect(loc("[name=bay_2_heights]")).to_have_value(heights)
+            click(loc("button[value=publish]"))
+            expect(loc("#bay-summary")).to_contain_text(str(first))
+            loc("#front").click()
+            expect(loc(".grip")).to_have_count(0)
+            click(loc("#workshop"))
+            expect(loc("svg .blank")).to_have_count(21)
+            click(loc("nav a").first)
             click(loc('form[action="/logout"] button'))
             expect(loc("[name=password]")).to_be_visible()
             self.assertEqual(errors, [])
