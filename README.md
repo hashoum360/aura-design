@@ -1,43 +1,70 @@
 # Aura Design & Costing
 
-Independent, local-first prototype for a bilingual (Arabic/English) furniture materials and hardware catalog, suppliers and manufacturing services. This repository is **not** AuraERP.
+Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This development branch contains a v0.4.1 release candidate. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
 
-## Status (v0.4 prototype)
+## Start on Linux
 
-- Materials: names in Arabic/English, category, unit, price in integer piastres, board dimensions in mm, fixed grain and enabled/disabled state.
-- Editable prices with history, including manufacturing service prices.
-- Add custom categories and units of measure (including Board and Sheet).
-- Suppliers and manufacturing services.
-- SQLite schema initialization and additive migration for earlier prototypes.
-- Language toggle with Arabic RTL / English LTR.
+Use Python 3.10 or 3.12. **Before importing the app or running any Flask command on an existing installation**, stop all writers and make a separate SQLite backup of the original. Startup automatically migrates the selected file. To rehearse the upgrade, set AURA_DB to the absolute path of a disposable copy.
 
-**Not implemented:** full wardrobe design, cut-list optimization, quotations, automatic costing, login/roles, production-ready security.
-
-## Local installation
-
-Requires Python 3.10+.
-
-```bash
+```sh
+umask 077
 python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install -r requirements.txt
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m flask --app app user owner admin
 python app.py
 ```
 
-Open http://127.0.0.1:5050. The app binds to localhost only. To access supplier management and manufacturing services open http://127.0.0.1:5050/operations.
+Enter a unique password of at least 12 characters twice at the prompt. Open <http://127.0.0.1:5050/>. Keep this development build on loopback. The default file is aura_design.db beside app.py. Restrict filesystem access to the application owner. Neither the database nor snapshots are encrypted.
 
-## Data migration
+## Access and catalogs
 
-Stop the app and **back up `aura_design.db`** before replacing code. Database is stored in the same folder as `app.py`. Never commit the database or private supplier details to GitHub.
+Use the local user command with a username and role to create an account or replace its password and role. Replacing credentials revokes the previous session. There are no default credentials.
 
-## Verification notes
+| Role | Allowed actions |
+| --- | --- |
+| viewer | Read catalogs, contacts and price histories |
+| editor | Viewer access plus create, edit and toggle materials, suppliers and services, and add units and categories |
+| admin | Editor access plus rename and toggle units and categories |
 
-2026-12-14: Python syntax validated. SQLite initialization, repeated migrations, basic price-history preservation, `PRAGMA integrity_check`, and `PRAGMA foreign_key_check` were checked in isolation. Flask couldn't be installed in the build environment due to network/DNS restrictions. Web UI, routes, browser interactions and runtime migrations of real existing databases remain unverified. Treat this as a development prototype only.
+Account provisioning and database maintenance require operating system access. Login rotates the CSRF token and revokes prior logins for that account. Signed cookies are HttpOnly and SameSite Strict with a 30-minute sliding lifetime. A random key is generated per process unless AURA_SECRET_KEY is set to a private high-entropy value. Restart invalidates default sessions. AURA_HTTPS=1 sets Secure for HTTPS only. Plain HTTP is for loopback development.
 
-## Security warning
+Choose العربية or English for direction and labels. Use + beside a category or unit to add it without leaving a material draft. Admins can expand either catalog below the form to rename or disable entries. Board and Sheet are separate units. The Boards category requires three dimensions in mm. Changes to prices in EGP append integer piastres to history. Disabled entries stay available on records already using them.
 
-No user authentication and no CSRF protection; run **only on a trusted machine bound to localhost**. Do not expose this version via a reverse proxy, public IP, or Tailscale. Do not upload the production database to this public repository.
+## Recovery
 
-## Future
+For a **pre-upgrade** snapshot with the SQLite CLI, stop the app and run the following using a fresh private destination outside the repository.
 
-Manufacturing rules, parametric wardrobes, automated bills of materials, cutting/nesting, cost and profit estimates, 2D/3D previews, quotation PDFs, and test automation.
+```sh
+sqlite3 -readonly aura_design.db ".backup '/private/path/before-upgrade.db'"
+```
+
+For the current schema, use new paths in an existing private directory. The backup command refuses overwrites. Stop all clients before restoration. Take a safety copy first.
+
+```sh
+python -m flask --app app backup /private/path/snapshot.db
+# Later, with the server stopped
+python -m flask --app app backup /private/path/before-restore.db
+python -m flask --app app restore /private/path/snapshot.db
+```
+
+Restore replaces the database, including accounts and password hashes, after confirmation, matching schema and integrity checks. Sessions are cleared. Use only trusted snapshots. To recover a legacy snapshot or a database that cannot initialize, preserve the damaged file and sidecars separately, copy the known-good snapshot to a new path and start with AURA_DB pointing to that copy. Inspect both histories, counts and relationships before switching. Never commit local data or secrets.
+
+## Reproduce checks
+
+Run inside the virtual environment from a clone with the baseline commit available.
+
+```sh
+tmp=$(mktemp -d)
+export AURA_DB="$tmp/tests.db"
+python -m unittest discover -s tests -v
+git show 354a7164b6fe07df8acf4cec1f129fc8950a2bea:app.py > "$tmp/legacy.py"
+python migration_test.py "$tmp/legacy.py"
+python -m pip install 'playwright>=1.50,<2'
+python -m playwright install chromium
+python browser_test.py -v
+```
+
+## Version policy
+
+VERSION holds MAJOR.MINOR.PATCH with an optional -rc.N suffix. Increment patch for compatible fixes, minor for new capabilities and major for incompatible changes. Use annotated v-prefixed tags. Passing branch CI creates a candidate tag once per explicit candidate number. Never move an existing tag. After owner approval, remove the suffix, rerun checks and merge only with approval. Tag the approved passing main commit v0.4.1 separately. No automatic merge or stable release.
