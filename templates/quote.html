@@ -5,14 +5,14 @@
 @page{size:A4;margin:22mm 20mm}
 body{font:12pt/1.65 "DejaVu Sans";color:#183343;margin:0}
 header{border-bottom:3pt solid #167367;padding-bottom:5mm;font-weight:bold;color:#14695f;letter-spacing:2pt}
-h1{font-size:27pt;margin:13mm 0 0}
+h1{font-size:27pt;margin:9mm 0 0}
 .meta,footer{color:#506878;font-size:10pt}
-table{margin:12mm 0;width:100%;border-collapse:collapse}
-td{padding:4mm 1mm;border-bottom:1px solid #d4e3e3}
+table{margin:9mm 0;width:100%;border-collapse:collapse}
+td{padding:2.6mm 1mm;border-bottom:1px solid #d4e3e3}
 td:last-child{font-weight:bold;text-align:{{'left' if ar else 'right'}}}
 section{background:#e7f4ef;color:#10574d;padding:7mm}
 strong{font-size:23pt;display:block}
-footer{margin-top:13mm}
+footer{margin-top:9mm}
 </style>
 <header dir="ltr">AURA DESIGN</header>
 <h1>{{'عرض سعر' if ar else 'Quotation'}}</h1>
@@ -22,6 +22,7 @@ footer{margin-top:13mm}
 <tr><td>{{'الكمية' if ar else 'Quantity'}}</td><td>1</td></tr>
 <tr><td>{{'العرض × الارتفاع × عمق الهيكل' if ar else 'Width × height × carcass depth'}}</td><td dir="ltr">{{size}} mm</td></tr>
 <tr><td>{{'عدد الأبواب' if ar else 'Doors'}}</td><td>{{doors}}</td></tr>
+{% if doors and door_type!="equal" %}<tr><td>{{"نظام الأبواب" if ar else "Door system"}}</td><td>{{("جرار" if ar else "Sliding") if door_type=="sliding" else ("مفصلي" if ar else "Hinged")}}</td></tr>{% endif %}
 <tr><td>{{'الظهر الخارجي' if ar else 'Applied back'}}</td><td>{{('مشمول' if ar else 'Included') if back else ('غير مشمول' if ar else 'Excluded')}}</td></tr>
 {% if interior %}
 <tr><td>{{'الأقسام' if ar else 'Bays'}}</td><td>{{interior.bays}}</td></tr>

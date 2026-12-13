@@ -926,6 +926,152 @@ class AuraDesignTests(unittest.TestCase):
         )
         self.assertEqual({r[-1]: r[6] for r in rows[1:]}, {"1": "404.0", "2": "550.0"})
 
+    hinged = dict(
+        front_mode="hinged",
+        door_thickness="18",
+        gap="2",
+        bay_1_door="left",
+        bay_2_door="pair",
+        hinge_projection="1.9",
+        threshold="1996",
+        low="3",
+        high="4",
+    )
+    sliding = dict(
+        front_mode="sliding",
+        door_thickness="18",
+        gap="2",
+        overlap="30",
+        track_deduction="40",
+        track_gap="5",
+    )
+
+    def test_bay_hinges(self):
+        result = self.interior_example(bay_1_width="400", **self.hinged)
+        leaves = result["front"]["leaves"]
+        self.assertEqual([p["width"] for p in leaves], [4240, 2840, 2840])
+        self.assertEqual([p["side"] for p in leaves], ["left", "left", "right"])
+        self.assertEqual(result["totals"]["hinges"], 9)
+        self.assertEqual(result["front"]["conflicts"], [])
+        self.assertEqual(
+            [p["destinations"] for p in result["panels"] if p["part"] == "door"],
+            [[1], [2], [2]],
+        )
+        result = self.interior_example(
+            **dict(self.hinged, bay_1_door="open", hinge_projection="2")
+        )
+        self.assertEqual(result["front"]["conflicts"], [2])
+
+    def test_slider_dimensions_and_access(self):
+        result = self.interior_example(**self.sliding)
+        self.assertEqual(result["totals"]["tracks"], 19920)
+        self.assertEqual(result["totals"]["rollers"], 2)
+        self.assertNotIn("hinges", result["totals"])
+        a, b = result["front"]["leaves"]
+        self.assertEqual(a["x"] + a["width"] - b["x"], 300)
+        self.assertEqual(b["height"], 19600)
+        self.assertEqual(result["front"]["conflicts"], [1, 2])
+        self.assertEqual(
+            self.interior_example(bay_1_width="400", **self.sliding)["front"][
+                "conflicts"
+            ],
+            [2],
+        )
+        self.assertEqual(
+            self.interior_example(**dict(self.sliding, overlap="20"))["front"][
+                "conflicts"
+            ],
+            [],
+        )
+
+    def test_front_inputs(self):
+        for data in [
+            dict(self.sliding, overlap="0"),
+            dict(self.sliding, track_gap=""),
+            dict(self.sliding, track_deduction="2000"),
+            dict(self.hinged, threshold="0"),
+            dict(self.hinged, bay_2_door="invalid"),
+            dict(self.hinged, hinge_projection=""),
+        ]:
+            with self.assertRaises(ValueError):
+                self.interior_example(**data)
+
+    def test_conflict_prevents_publication(self):
+        from json import loads
+
+        design = dict(
+            self.fixture,
+            **self.sliding,
+            drawers="1",
+            face_height="180",
+            drawer_gap="2",
+            box_height="120",
+            box_depth="400",
+            wall="18",
+            floor="6",
+            slide="13",
+            method="markup",
+            rate="20",
+        )
+        self.assertEqual(self.post("/rules", design).status_code, 302)
+        with site.connect() as c:
+            payload = loads(c.execute("SELECT draft FROM rule_sets").fetchone()[0])
+        self.assertEqual(payload["front"]["conflicts"], [1])
+        self.assertNotIn("sale", payload["pricing"])
+        self.assertEqual(
+            self.post(
+                "/rules", dict(action="publish", draft="1", generation="1")
+            ).status_code,
+            409,
+        )
+        self.assertEqual(self.count("rule_revisions"), 0)
+
+    def test_slider_hardware_cost(self):
+        from costing import estimate
+
+        result = self.interior_example(**self.sliding)
+        cost = estimate(
+            result,
+            dict(cost_tracks="1", cost_rollers="2"),
+            dict(
+                tracks={"1": dict(price_minor=1000)},
+                rollers={"2": dict(price_minor=250)},
+            ),
+            0,
+        )
+        self.assertEqual(cost["total"], 2492)
+        self.assertFalse(set(cost["missing"]) & {"tracks", "rollers", "hinges"})
+
+    def test_full_door_quote_single_page(self):
+        import subprocess
+        import documents
+
+        data = dict(
+            pricing=dict(sale=1275000),
+            cost=dict(missing=[]),
+            inputs=dict(width=18000, height=24000, depth=6000),
+            interior=dict(
+                bays=2, shelves=2, drawers=1, total_shelves=2, total_drawers=2, rods=1
+            ),
+            front=dict(mode="sliding"),
+            options=dict(doors=2, back_thickness=6),
+        )
+        with site.app.app_context():
+            for lang in ["ar", "en"]:
+                html = documents.quote_html(
+                    dict(id=18, created="2026-12-13"), data, lang
+                )
+                self.assertIn("جرار" if lang == "ar" else "Sliding", html)
+                doc = documents.HTML(string=html).render()
+                self.assertEqual(len(doc.pages), 1)
+                text = subprocess.run(
+                    ["pdftotext", "-", "-"],
+                    input=doc.write_pdf(),
+                    stdout=subprocess.PIPE,
+                    check=True,
+                ).stdout
+                self.assertIn(b"12750.00", text)
+
 
 if __name__ == "__main__":
     unittest.main()

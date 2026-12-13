@@ -21,7 +21,10 @@
 <p>{{'في العرض الأمامي 2D، اسحب الفاصل أو الرف لتعديل المقاسات. تُحدّث المعاينة بعد الإفلات. اضغط حفظ المسودة للاحتفاظ بالتعديل.' if ar else 'In 2D, drag a divider or shelf to resize. Dropping refreshes the preview. Save the draft to keep changes.'}}</p>
 <output id="drag-status" aria-live="polite"></output>
 {% endif %}
-<div id="model-stage" role="group"  aria-label="{{'نموذج الخزانة' if ar else 'Wardrobe model'}}"><div id="cabinet"></div></div>
+{% if result.front and result.front.mode=='sliding' %}
+<label>{{'تحريك الضلف مع إظهار الأبواب' if ar else 'Slide leaves while doors are visible'}}<input id="travel" type="range" min="-100" max="100" value="0" dir="ltr"></label>
+{% endif %}
+<div id="model-stage"  role="group"  aria-label="{{'نموذج الخزانة' if ar else 'Wardrobe model'}}"><div id="cabinet"></div></div>
 {% if result.schema<8 %}<p>{{'عرض القسم الصافي' if ar else 'Clear bay width'}} {{result.interior.bay/10}} mm</p>{% endif %}
 {% if result.interior.sections %}
 <table id="bay-summary">
@@ -33,5 +36,5 @@
 <p>{{'ارتفاعات الفتحات من أعلى' if ar else 'Opening heights from top'}} {% for height in result.interior.openings %}{{height/10}}{{' / ' if not loop.last}}{% endfor %}</p>
 {% endif %}
 <p>{{'سُمك الشريط يُخصم من الحواف الأربع لواجهة الدرج ومن مقدمة الفاصل والرف. الإضاءة لكل قسم. راجع خلوص المفصلات قبل التنفيذ.' if ar else 'Tape covers all four drawer face edges and divider and shelf fronts. Lighting repeats per bay. Verify hinge clearance before fabrication.'}}</p>
-<script id="model-data" type="application/json">{{[result.inputs,result.interior,result.options,result.joint]|tojson}}</script>
+<script id="model-data" type="application/json">{{[result.inputs,result.interior,result.options,result.joint,result.get("front")]|tojson}}</script>
 <script defer src="/static/model.js"></script>

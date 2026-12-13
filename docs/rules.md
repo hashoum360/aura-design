@@ -132,3 +132,18 @@ Preview a draft, select 2D and hide overlay doors. Drag the green grips, or focu
 Schema 8 retains each width and opening. Panels of identical type and size share a row and retain per-piece bay numbers in the layout, workshop and final CSV column. Blank bay cells indicate shared carcass parts. Each material binding must fit every size of the part. Overlay doors remain evenly divided across the whole cabinet, independently of interior divisions. Check door and drawer interference before production.
 
 Local validation passed 38 backend checks, both migration paths and Chromium in Arabic and English. Browser coverage includes dragging both handle types, saving, publishing and checking 21 workshop blanks. Calculations cover asymmetric shelf and drawer sizes, rail clearance, material fit, trim, destination numbering and rejection of inconsistent dimensions.
+
+## 0.5.0-alpha.9 · door systems and drawer access
+
+![Both sliding panels stacked on the right](sliding.png)
+
+Choose a door system on /rules. The original equal-leaf setting retains the earlier calculation without intrusion checks. Leave its door inputs empty for a fully open unit. New modes require thickness and a positive gap smaller than the side thickness.
+
+- **Hinged by bay** supports open, left, right or paired leaves. Select the hinge side as viewed from the front. Vertical seams sit over divider centres. The perimeter and each seam use one gap. In a pair, both leaves must divide exactly to 0.1 mm. Complete the hinge count thresholds. Each affected drawer bay requires a measured open hardware intrusion including safety allowance. The check conservatively treats that intrusion as present along the whole hinge side. It flags intrusion equal to or greater than the smaller of slide clearance and face gap.
+- **Two sliding leaves** uses the full cabinet front. Enter side gap, overlap, total height deduction and separation between panels from the hardware specification. Leaf width is (outer width − twice side gap + overlap) / 2. Height deduction is split between top and bottom. Move the preview slider to stack the leaves at either end. Bind the combined top and bottom track length in metres and two roller sets. The check assumes full travel and flags drawers that cannot clear either end stack, including edge contact.
+
+A conflict lists affected bays, allows correction and draft saving, and suppresses selling price and publication. Check actual stops, handles, drawer travel, hinge positions, hardware loads and manufacturer dimensions before fabrication. These static envelope tests do not simulate hardware motion or replace workshop verification.
+
+Schema 9 preserves door settings, geometry, access results and left/right assignments. Hinged leaf blanks identify their bay. Sliding blanks span the front. Existing publications retain their prior payload. Customer PDFs include the new system type.
+
+Local checks passed 44 backend tests, two upgrade paths and two Chromium flows. Coverage includes asymmetric door layouts, paired-leaf sizing, hinge and sliding clearance boundaries, server-side publication denial, roller and track pricing, opening the stacked preview, cut counts, and one-page Arabic and English quotes.
