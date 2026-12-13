@@ -15,6 +15,13 @@ class AuraDesignTests(unittest.TestCase):
         site.init()
         site.app.config.update(TESTING=True)
         self.client = site.app.test_client()
+        with site.connect() as c:
+            c.execute("INSERT INTO users VALUES('test','unused','admin','testing')")
+        with self.client.session_transaction() as session:
+            session.update(token="testing", csrf="test-csrf")
+
+    def post(self, path, data):
+        return self.client.post(path, data=dict(data, csrf="test-csrf"))
 
     def tearDown(self):
         site.DB = self.old_db
@@ -38,52 +45,86 @@ class AuraDesignTests(unittest.TestCase):
         with site.connect() as conn:
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
             self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM units_of_measure").fetchone()[0], 9)
+            self.assertEqual(
+                conn.execute("SELECT COUNT(*) FROM units_of_measure").fetchone()[0], 9
+            )
 
     def test_custom_unit_and_material_with_price_history(self):
-        res = self.client.post("/lookup/unit", data={"name_ar": "لفة", "name_en": "Roll", "lang": "ar"})
+        res = self.post(
+            "/lookup/unit", data={"name_ar": "لفة", "name_en": "Roll", "lang": "ar"}
+        )
         self.assertEqual(res.status_code, 302)
         with site.connect() as conn:
-            code = conn.execute("SELECT code FROM units_of_measure WHERE name_en='Roll'").fetchone()[0]
+            code = conn.execute(
+                "SELECT code FROM units_of_measure WHERE name_en='Roll'"
+            ).fetchone()[0]
         entry = {
-            "name_ar": "شريط", "name_en": "Band", "unit": code,
-            "category": "edge", "price": "17.50", "lang": "ar"
+            "name_ar": "شريط",
+            "name_en": "Band",
+            "unit": code,
+            "category": "edge",
+            "price": "17.50",
+            "lang": "ar",
         }
-        self.assertEqual(self.client.post("/", data=entry).status_code, 302)
+        self.assertEqual(self.post("/", data=entry).status_code, 302)
         with site.connect() as conn:
-            row = conn.execute("SELECT id, price_minor FROM materials WHERE name_en='Band'").fetchone()
+            row = conn.execute(
+                "SELECT id, price_minor FROM materials WHERE name_en='Band'"
+            ).fetchone()
             self.assertEqual(row["price_minor"], 1750)
             mid = row["id"]
         self.assertEqual(self.count("price_history"), 1)
         entry.update({"id": str(mid), "price": "18.00"})
-        self.assertEqual(self.client.post("/", data=entry).status_code, 302)
+        self.assertEqual(self.post("/", data=entry).status_code, 302)
         self.assertEqual(self.count("price_history"), 2)
         self.assertEqual(self.client.get(f"/?history={mid}").status_code, 200)
 
     def test_duplicate_unit_name_is_blocked(self):
         data = {"name_ar": "لفة", "name_en": "Roll"}
-        self.client.post("/lookup/unit", data=data)
-        res = self.client.post("/lookup/unit", data=data)
+        self.post("/lookup/unit", data=data)
+        res = self.post("/lookup/unit", data=data)
         self.assertEqual(res.status_code, 302)
         with site.connect() as conn:
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM units_of_measure WHERE name_en='Roll'").fetchone()[0], 1)
+            self.assertEqual(
+                conn.execute(
+                    "SELECT COUNT(*) FROM units_of_measure WHERE name_en='Roll'"
+                ).fetchone()[0],
+                1,
+            )
 
     def test_board_dimensions_required(self):
-        data = {"name_ar":"خشب","name_en":"Board","unit":"sheet","category":"board","price":"1200"}
-        self.assertEqual(self.client.post("/", data=data).status_code, 200)
+        data = {
+            "name_ar": "خشب",
+            "name_en": "Board",
+            "unit": "sheet",
+            "category": "board",
+            "price": "1200",
+        }
+        self.assertEqual(self.post("/", data=data).status_code, 200)
         self.assertEqual(self.count("materials"), 0)
-        data.update({"length_mm":"2800","width_mm":"1220","thickness_mm":"18"})
-        self.assertEqual(self.client.post("/", data=data).status_code, 302)
+        data.update({"length_mm": "2800", "width_mm": "1220", "thickness_mm": "18"})
+        self.assertEqual(self.post("/", data=data).status_code, 302)
         self.assertEqual(self.count("materials"), 1)
 
     def test_supplier_and_service(self):
-        supplier = {"kind":"supplier", "name_ar":"المورد", "name_en":"Supplier", "phone":"123"}
-        self.assertEqual(self.client.post("/operations", data=supplier).status_code, 302)
+        supplier = {
+            "kind": "supplier",
+            "name_ar": "المورد",
+            "name_en": "Supplier",
+            "phone": "123",
+        }
+        self.assertEqual(self.post("/operations", data=supplier).status_code, 302)
         with site.connect() as conn:
             sid = conn.execute("SELECT id FROM suppliers").fetchone()[0]
-        service = {"kind":"service", "name_ar":"تقطيع", "name_en":"Cutting",
-                   "unit":"sheet", "price":"150", "supplier_id":str(sid)}
-        self.assertEqual(self.client.post("/operations", data=service).status_code, 302)
+        service = {
+            "kind": "service",
+            "name_ar": "تقطيع",
+            "name_en": "Cutting",
+            "unit": "sheet",
+            "price": "150",
+            "supplier_id": str(sid),
+        }
+        self.assertEqual(self.post("/operations", data=service).status_code, 302)
         self.assertEqual(self.count("manufacturing_services"), 1)
         self.assertEqual(self.count("service_price_history"), 1)
 
@@ -91,14 +132,187 @@ class AuraDesignTests(unittest.TestCase):
         # Restore a previous-version schema and verify additive migration.
         site.DB.unlink()
         with sqlite3.connect(site.DB) as c:
-            c.execute("CREATE TABLE materials(id INTEGER PRIMARY KEY, name_ar TEXT NOT NULL, name_en TEXT NOT NULL, unit TEXT NOT NULL, price_minor INTEGER NOT NULL)")
-            c.execute("INSERT INTO materials(name_ar,name_en,unit,price_minor) VALUES('قديم','Old','sheet',10000)")
+            c.execute(
+                "CREATE TABLE materials(id INTEGER PRIMARY KEY, name_ar TEXT NOT NULL, name_en TEXT NOT NULL, unit TEXT NOT NULL, price_minor INTEGER NOT NULL)"
+            )
+            c.execute(
+                "INSERT INTO materials(name_ar,name_en,unit,price_minor) VALUES('قديم','Old','sheet',10000)"
+            )
         site.init()
         site.init()
         with site.connect() as c:
-            row = c.execute("SELECT price_minor, category, active FROM materials WHERE name_en='Old'").fetchone()
-            self.assertEqual((row["price_minor"],row["category"],row["active"]),(10000,"other",1))
-            self.assertEqual(c.execute("SELECT COUNT(*) FROM price_history").fetchone()[0],1)
+            row = c.execute(
+                "SELECT price_minor, category, active FROM materials WHERE name_en='Old'"
+            ).fetchone()
+            self.assertEqual(
+                (row["price_minor"], row["category"], row["active"]),
+                (10000, "other", 1),
+            )
+            self.assertEqual(
+                c.execute("SELECT COUNT(*) FROM price_history").fetchone()[0], 1
+            )
+
+    def test_access_and_csrf(self):
+        anon = site.app.test_client()
+        for url in ["/", "/operations", "/?history=1"]:
+            self.assertIn("/login", anon.get(url).location)
+        for path in [
+            "/",
+            "/operations",
+            "/logout",
+            "/lookup/unit",
+            "/toggle/1",
+            "/login",
+        ]:
+            for data in [{}, {"csrf": "wrong"}]:
+                self.assertEqual(self.client.post(path, data=data).status_code, 400)
+        with site.connect() as c:
+            c.execute("UPDATE users SET role='viewer'")
+        for path in ["/", "/operations", "/lookup/unit", "/toggle/1"]:
+            self.assertEqual(self.post(path, {}).status_code, 403)
+        for path in ["/", "/operations"]:
+            self.assertNotIn(b'name="name_ar"', self.client.get(path).data)
+        with site.connect() as c:
+            c.execute("UPDATE users SET role='editor'")
+        self.assertEqual(
+            self.post("/lookup/unit", dict(code="sheet", toggle="1")).status_code, 403
+        )
+        self.assertEqual(
+            self.post("/lookup/unit", dict(name_ar="لفة", name_en="Roll")).status_code,
+            302,
+        )
+
+    def test_session_revocation(self):
+        client = site.app.test_client()
+        response = client.get("/login")
+        for flag in ["HttpOnly", "SameSite=Strict"]:
+            self.assertIn(flag, response.headers["Set-Cookie"])
+        with client.session_transaction() as session:
+            csrf = session["csrf"]
+        password = "temporary-password"
+        runner = site.app.test_cli_runner()
+        result = runner.invoke(
+            args=["user", "owner", "admin"], input=(password + "\n") * 2
+        )
+        self.assertEqual(result.exit_code, 0)
+        credentials = dict(username="owner", password="bad", csrf=csrf)
+        self.assertIn(b'role="alert"', client.post("/login", data=credentials).data)
+        credentials["password"] = password
+        self.assertEqual(client.post("/login", data=credentials).status_code, 302)
+        with client.session_transaction() as session:
+            self.assertNotEqual(session["csrf"], csrf)
+            csrf = session["csrf"]
+        name = site.app.config["SESSION_COOKIE_NAME"]
+        cookie = client.get_cookie(name)
+        client.post("/logout", data=dict(csrf=csrf))
+        client.set_cookie(name, cookie.value)
+        self.assertIn("/login", client.get("/").location)
+
+    def test_history_failure_rolls_back(self):
+        for table, path, kind in [
+            ("price_history", "/", "material"),
+            ("service_price_history", "/operations", "service"),
+        ]:
+            with site.connect() as c:
+                c.execute(
+                    f"CREATE TRIGGER fail_{kind} BEFORE INSERT ON {table} BEGIN SELECT RAISE(ABORT,'failure'); END"
+                )
+            data = dict(
+                name_ar="قديم",
+                name_en="Old",
+                unit="piece",
+                price="2",
+                category="other",
+                kind=kind,
+            )
+            self.assertEqual(self.post(path, data).status_code, 200)
+        for table in [
+            "materials",
+            "manufacturing_services",
+            "price_history",
+            "service_price_history",
+        ]:
+            self.assertEqual(self.count(table), 0)
+
+    def test_inactive_links_and_fk(self):
+        with site.connect() as c:
+            c.execute(
+                "INSERT INTO suppliers(name_ar,name_en,active) VALUES('ت','Test',0)"
+            )
+        data = dict(
+            name_ar="صنف",
+            name_en="Item",
+            price="1",
+            supplier_id="1",
+            category="other",
+            unit="piece",
+            kind="service",
+        )
+        for url in ["/", "/operations"]:
+            self.assertEqual(self.post(url, data).status_code, 200)
+            self.assertEqual(
+                self.post(url, dict(data, supplier_id="")).status_code, 302
+            )
+            self.assertEqual(self.post(url, dict(data, id="1")).status_code, 200)
+        with site.connect() as c:
+            for sql in [
+                "UPDATE materials SET category='absent'",
+                "DELETE FROM units_of_measure WHERE code='piece'",
+                "UPDATE materials SET supplier_id=99",
+                "DELETE FROM manufacturing_services",
+            ]:
+                with self.assertRaises(sqlite3.IntegrityError):
+                    c.execute(sql)
+            self.assertFalse(c.execute("PRAGMA foreign_key_check").fetchall())
+
+    def test_backup_restore(self):
+        data = dict(
+            name_ar="صنف", name_en="Item", price="1", category="other", unit="piece"
+        )
+        self.post("/", data)
+        self.post("/", dict(data, id="1", price="5.40"))
+        runner = site.app.test_cli_runner()
+        path = str(site.DB.with_name("copy.db"))
+        self.assertEqual(runner.invoke(args=["backup", path]).exit_code, 0)
+        self.assertNotEqual(runner.invoke(args=["backup", path]).exit_code, 0)
+        self.post("/", dict(data, id="1", price="6"))
+        self.assertEqual(runner.invoke(args=["restore", path, "--yes"]).exit_code, 0)
+        with site.connect() as c:
+            self.assertEqual(
+                c.execute("SELECT price_minor FROM materials").fetchone()[0], 540
+            )
+            self.assertEqual(
+                [
+                    r[0]
+                    for r in c.execute(
+                        "SELECT price_minor FROM price_history ORDER BY id"
+                    )
+                ],
+                [100, 540],
+            )
+            self.assertIsNone(c.execute("SELECT token FROM users").fetchone()[0])
+            self.assertEqual(c.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertFalse(c.execute("PRAGMA foreign_key_check").fetchall())
+
+    def test_reject_bad_restore(self):
+        from storage import snapshot
+
+        before = site.DB.read_bytes()
+        wrong = site.DB.with_name("wrong.db")
+        for content in [b"", b"broken"]:
+            wrong.write_bytes(content)
+            with self.assertRaises((ValueError, sqlite3.DatabaseError)):
+                snapshot(wrong, site.DB, True)
+            self.assertEqual(site.DB.read_bytes(), before)
+        wrong.write_bytes(before)
+        with sqlite3.connect(wrong) as c:
+            c.execute(
+                "INSERT INTO price_history(material_id,price_minor) VALUES(1234,10)"
+            )
+        with self.assertRaises(ValueError):
+            snapshot(wrong, site.DB, True)
+        self.assertEqual(site.DB.read_bytes(), before)
+
 
 if __name__ == "__main__":
     unittest.main()

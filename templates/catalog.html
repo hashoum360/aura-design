@@ -1,0 +1,18 @@
+{% if g.user.role=='admin' %}
+{% for kind,items,a,e in [('unit',units,'وحدات القياس','Units'),('category',cats,'التصنيفات','Categories')] %}
+<details id="manage-{{kind}}">
+<summary>{{a if ar else e}}</summary>
+{% for item in items %}
+<form method="post" action="/lookup/{{kind}}">
+<input type="hidden" name="csrf" value="{{session.csrf}}">
+<input type="hidden" name="lang" value="{{lang}}">
+<input type="hidden" name="code" value="{{item.code}}">
+<input required maxlength="200" aria-label="الاسم بالعربية" name="name_ar" value="{{item.name_ar}}">
+<input required maxlength="200" aria-label="English name" name="name_en" value="{{item.name_en}}">
+<button>{{'تعديل' if ar else 'Edit'}}</button>
+<button name="toggle" value="1" formnovalidate>{{('تعطيل' if item.active else 'تفعيل') if ar else ('Disable' if item.active else 'Enable')}}</button>
+</form>
+{% endfor %}
+</details>
+{% endfor %}
+{% endif %}
