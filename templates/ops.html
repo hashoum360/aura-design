@@ -1,59 +1,60 @@
 <!doctype html>
 <html lang="{{lang}}" dir="{{'rtl' if ar else 'ltr'}}">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aura Design v{{version}}</title>
-<style>body{font:16px system-ui;background:#f1f4f7;color:#24364b;margin:24px}section{background:white;padding:20px;margin:15px 0;border-radius:12px}input,select,button{font:inherit;padding:8px;margin:4px}td,th{padding:8px;text-align:start}table{width:100%}details{padding:1rem;background:white;margin-block:1rem}summary{cursor:pointer}section{overflow:auto}input,select{max-width:100%;box-sizing:border-box}</style>
+
+{% from 'icons.html' import icon %}
 {% include 'nav.html' %}
-<a href="/?lang={{lang}}">{{'مكتبة الخامات' if ar else 'Materials library'}}</a> · <a href="?lang=ar">العربية</a> · <a href="?lang=en">English</a>
-{% if error %}
+<main class="wrap"><div class="title"><h1>{{'الموردون والخدمات' if ar else 'Suppliers & services'}}</h1>
+    <p>{{'بيانات التواصل مع الموردين وأسعار خدمات التصنيع.' if ar else 'Supplier contacts and manufacturing rates.'}}</p></div>
+    {% if error %}
 <p role="alert">{{error}}</p>
 {% endif %}{% for k,rows,a,e in [('supplier',suppliers,'الموردون','Suppliers'),('service',services,'خدمات التصنيع','Manufacturing services')] %}
-<section>
-<h2>{{a if ar else e}}</h2>
+<section id="{{k}}"><h2>{{icon('people' if k=='supplier' else 'unit')}}{{a if ar else e}} <small>{{rows|length}}</small></h2>
 {% set v=edit if kind==k else none %}{% if g.user.role!='viewer' %}
-<form method="post">
+<form method="post" class="grid ops-form">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
 <input type="hidden" name="lang" value="{{lang}}">
 <input type="hidden" name="kind" value="{{k}}">
 <input type="hidden" name="id" value="{{v.id if v else ''}}">
-<input required name="name_ar" placeholder="الاسم بالعربية" value="{{v.name_ar if v else ''}}">
-<input required name="name_en" placeholder="English name" value="{{v.name_en if v else ''}}">
+<label>{{"الاسم بالعربية" if ar else "Arabic name"}}<input required name="name_ar" placeholder="الاسم بالعربية" value="{{v.name_ar if v else ''}}"></label>
+<label>{{"الاسم بالإنجليزية" if ar else "English name"}}<input required name="name_en" placeholder="English name" value="{{v.name_en if v else ''}}"></label>
 {% if k=='supplier' %}
-<input name="phone" placeholder="{{'الهاتف' if ar else 'Phone'}}" value="{{v.phone if v else ''}}">
-<input name="notes" placeholder="{{'ملاحظات' if ar else 'Notes'}}" value="{{v.notes if v else ''}}">
+<label>{{"الهاتف" if ar else "Phone"}}<input name="phone" placeholder="{{'الهاتف' if ar else 'Phone'}}" value="{{v.phone if v else ''}}"></label>
+<label>{{"ملاحظات" if ar else "Notes"}}<input name="notes" placeholder="{{'ملاحظات' if ar else 'Notes'}}" value="{{v.notes if v else ''}}"></label>
 {% else %}
-<select name="unit" required>
+<label>{{'الوحدة' if ar else 'Unit'}}<select name="unit"  required>
 {% for u in units if u.active or (v and v.unit==u.code) %}
 <option value="{{u.code}}" {% if v and v.unit==u.code %}selected{% endif %}>{{ul[u.code]}}{% if not u.active %} ({{'معطل' if ar else 'Inactive'}}){% endif %}
 </option>
 {% endfor %}
-</select>
-<input name="price" type="number" min="0" step="0.01" required placeholder="EGP" value="{{'%.2f'|format(v.price_minor/100) if v else ''}}">
-<select name="supplier_id">
+</select></label>
+<label>{{"السعر بالجنيه" if ar else "Price EGP"}}<input name="price" type="number" min="0" step="0.01" required placeholder="EGP" value="{{'%.2f'|format(v.price_minor/100) if v else ''}}"></label>
+<label>{{'المورد' if ar else 'Supplier'}}<select name="supplier_id" >
 <option value="">{{'تنفيذ داخلي / بدون مورد' if ar else 'Internal / no supplier'}}</option>
 {% for x in suppliers if x.active or (v and v.supplier_id==x.id) %}
 <option value="{{x.id}}" {% if v and v.supplier_id==x.id %}selected{% endif %}>{{sl[x.id]}}{% if not x.active %} ({{'معطل' if ar else 'Inactive'}}){% endif %}
 </option>
 {% endfor %}
-</select>
+</select></label>
 {% endif %}
-<button>{{'حفظ' if ar else 'Save'}}</button>
-<a href="?lang={{lang}}">{{'إلغاء' if ar else 'Cancel'}}</a>
+<div class="actions"><button>{{icon("check")}}{{'حفظ' if ar else 'Save'}}</button>
+<a href="?lang={{lang}}">{{'إلغاء' if ar else 'Cancel'}}</a></div>
 </form>
 {% endif %}
-<table>
+<div class="table-wrap"><table>
 {% for r in rows %}
 <tr>
 <td>{{r.name_ar if ar else r.name_en}}</td>
 <td>
 {% if k=='service' %}{{'%.2f'|format(r.price_minor/100)}} EGP / {{ul.get(r.unit,r.unit)}} · {{sl.get(r.supplier_id,'—')}}{% else %}{{r.phone}} · {{r.notes}}{% endif %}
 </td>
-<td>{{('نشط' if r.active else 'معطل') if ar else ('Active' if r.active else 'Inactive')}}</td>
+<td><span class="state {{'on' if r.active}}">{{('نشط'  if r.active else 'معطل') if ar else ('Active' if r.active else 'Inactive')}}</span></td>
 <td>
 {% if g.user.role!='viewer' %}
-<a href="?lang={{lang}}&kind={{k}}&edit={{r.id}}">{{'تعديل' if ar else 'Edit'}}</a>
-{% endif %}{% if k=='service' %} · <a href="?lang={{lang}}&history={{r.id}}">{{'تاريخ السعر' if ar else 'History'}}</a>
+<a href="?lang={{lang}}&kind={{k}}&edit={{r.id}}#{{k}}">{{icon("edit")}}{{'تعديل' if ar else 'Edit'}}</a>
+{% endif %}{% if k=='service' %} · <a href="?lang={{lang}}&history={{r.id}}#history">{{'تاريخ السعر' if ar else 'History'}}</a>
 {% endif %}{% if g.user.role!='viewer' %}
 <form method="post" style="display:inline">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
@@ -66,13 +67,13 @@
 </td>
 </tr>
 {% endfor %}
-</table>
+</table></div>{% if not rows %}<p class="blank">{{'لا توجد سجلات بعد' if ar else 'No records yet'}}</p>{% endif %}
 </section>
 {% endfor %}{% if history %}
-<section>
+<section id="history"><h2>{{"تاريخ الأسعار" if ar else "Price history"}}</h2>
 {% for h in history %}
 <p>{{h.recorded_at}} UTC — {{'%.2f'|format(h.price_minor/100)}} EGP</p>
 {% endfor %}
 </section>
 {% endif %}
-</html>
+</main></body></html>

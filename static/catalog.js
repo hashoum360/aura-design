@@ -1,7 +1,7 @@
 for (const button of document.querySelectorAll('[data-open]')) {
   button.addEventListener('click', () => document.getElementById(button.dataset.open).showModal());
 }
-for (const dialog of document.querySelectorAll('dialog')) {
+for (const dialog of document.querySelectorAll("dialog#unit, dialog#category")) {
   const form = dialog.querySelector('form');
   const alert = dialog.querySelector('[role=alert]');
   const save = form.querySelector('button');

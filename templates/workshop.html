@@ -9,6 +9,7 @@ svg{width:100%;max-height:55vh;display:block}table{width:100%;border-collapse:co
 .scroll{overflow:auto}small{color:#365d66}h2{font-size:1.1rem}
 @media print{nav{display:none}body{margin:0;font-size:10pt;background:white}article{break-before:page;padding:0}article:first-of-type{break-before:auto}tr{break-inside:avoid}svg{max-height:100mm}.scroll{overflow:visible}}
 </style>
+<link rel="stylesheet" href="/static/ui.css"><body class="document"><main class="wrap">
 <nav><a href="/rules?lang={{lang}}&revision={{rid}}">{{'العودة للنسخة' if ar else 'Back to revision'}}</a>
 <a href="?lang={{'en' if ar else 'ar'}}">{{'English' if ar else 'العربية'}}</a>
 <a href="cuts.csv?lang={{lang}}">{{'تنزيل قائمة القطع' if ar else 'Download cut list'}} CSV</a></nav>
@@ -37,4 +38,4 @@ svg{width:100%;max-height:55vh;display:block}table{width:100%;border-collapse:co
 </article>
 {% endfor %}
 {% endfor %}
-</html>
+</main></body></html>

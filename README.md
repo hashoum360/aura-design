@@ -1,6 +1,14 @@
 # Aura Design & Costing
 
-Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.9 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
+Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.10 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
+
+## Workspace preview
+
+[Sign in](docs/login.jpg) · [Arabic library](docs/library-ar1360.jpg) · [Mobile cards](docs/library-ar360.jpg) · [English design studio](docs/studio-en1360.jpg)
+
+The library searches both item names and the displayed unit locally. Combine category and status filters or clear them to see all records. Add and edit items in a dialog. Use the studio shortcuts to jump between dimensions, components, pricing and saved designs. The interface bundles Vazirmatn variable fonts from @fontsource-variable/vazirmatn 5.3.1 under the [OFL](static/Vazirmatn-LICENSE.txt).
+
+Screenshots use fictional records in Chromium. Desktop and 360px layouts were checked in Arabic and English. Physical phones and Safari remain unverified. No database changes in alpha.10.
 
 ## Start on Linux
 

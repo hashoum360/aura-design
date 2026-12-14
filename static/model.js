@@ -22,6 +22,8 @@ editor?.addEventListener('input',()=>{dirty=true;});
 
 
 function draw() {
+  byId("front").setAttribute("aria-pressed",String(flat));
+  byId("perspective").setAttribute("aria-pressed",String(!flat));
   cabinet.replaceChildren();
   stage.querySelectorAll('.grip').forEach(node=>node.remove());
   if (pull) pull.disabled = flat || !!doors?.checked;

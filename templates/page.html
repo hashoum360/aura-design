@@ -1,41 +1,50 @@
 <!doctype html>
 <html lang="{{lang}}" dir="{{'rtl' if ar else 'ltr'}}">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aura Design v{{version}}</title>
-<style>body{font:16px system-ui;background:#f1f4f7;color:#24364b;margin:0}header,button{background:#24364b;color:white}header{padding:22px}main{max-width:1200px;margin:auto;padding:20px}section{background:white;padding:20px;border-radius:12px;margin:12px 0}input,select,button{font:inherit;padding:9px;border:1px solid #ccd3dc;border-radius:6px;margin:4px}label{display:inline-block}table{width:100%;border-collapse:collapse}td,th{padding:10px;text-align:start;border-bottom:1px solid #ddd}a{color:inherit}form.inline{display:inline}.scroll{overflow:auto}details{padding:1rem;background:white;margin-block:1rem}summary{cursor:pointer}section{overflow:auto}input,select{max-width:100%;box-sizing:border-box}</style>
+
+{% from 'icons.html' import icon %}
 {% include 'nav.html' %}
-<header>AURA DESIGN & COSTING · v{{version}} · <a href="/?lang=ar">العربية</a> | <a href="/?lang=en">English</a> · <a href="/operations?lang={{lang}}">{{'الموردون والخدمات' if ar else 'Suppliers & services'}}</a>
-</header>
-<main>
-<h1>{{'مكتبة الألواح والإكسسوارات' if ar else 'Boards & hardware library'}}</h1>
-<section>
-{% if error %}
-<p role="alert">{{error}}</p>
-{% endif %}{% if g.user.role!='viewer' %}
-<h2>{{('تعديل صنف' if edit else 'إضافة صنف') if ar else ('Edit item' if edit else 'Add item')}}</h2>
-<form method="post">
+<main class="wrap">
+<div class="hero">
+<div class="hero-info">
+<h1>{{'مكتبة الخامات' if ar else 'Materials library'}}</h1>
+<p>{{'إدارة الألواح والإكسسوارات ومتابعة تغيّر أسعارها.' if ar else 'Manage boards, hardware and price changes.'}}</p>
+<div class="metrics">
+{% for sym,items,a,e in [('box',rows,'الأصناف','Items'),('category',cats,'التصنيفات','Categories'),('unit',units,'وحدات القياس','Units')] %}
+<div>{{icon(sym)}}<strong>{{items|length}}</strong>{{a if ar else e}}</div>
+{% endfor %}
+</div></div>
+{% include 'illustration.html' %}
+</div>
+{% if g.user.role!='viewer' %}
+<dialog id="item-dialog" {% if edit or error %}data-start{% endif %} aria-labelledby="item-heading">
+<div class="dialog-head"><h2 id="item-heading">{{('تعديل صنف' if edit else 'إضافة صنف') if ar else ('Edit item' if edit else 'Add item')}}</h2>
+<button data-dismiss aria-label="{{'إغلاق' if ar else 'Close'}}">{{icon('close')}}</button></div>
+{% if error %}<p role="alert">{{error}}</p>{% endif %}
+<form method="post" class="item-form grid">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
 <input type="hidden" name="lang" value="{{lang}}">
 <input type="hidden" name="id" value="{{edit.id if edit else ''}}">
-<input name="name_ar" required maxlength="200" placeholder="الاسم بالعربية" value="{{edit.name_ar if edit else ''}}">
-<input name="name_en" required maxlength="200" placeholder="English name" value="{{edit.name_en if edit else ''}}">
-<label>{{'التصنيف' if ar else 'Category'}}<select name="category">
+<label>{{"الاسم بالعربية" if ar else "Arabic name"}}<input name="name_ar" required maxlength="200" placeholder="الاسم بالعربية" value="{{edit.name_ar if edit else ''}}"></label>
+<label>{{"الاسم بالإنجليزية" if ar else "English name"}}<input name="name_en" required maxlength="200" placeholder="English name" value="{{edit.name_en if edit else ''}}"></label>
+<div class="lookup"><label>{{'التصنيف' if ar else 'Category'}}<select name="category">
 {% for r in cats if r.active or (edit and edit.category==r.code) %}
 <option value="{{r.code}}" {% if r.code==(edit.category if edit else selected_cat or 'other') %}selected{% endif %}>{{r.name_ar if ar else r.name_en}}{% if not r.active %} ({{'معطل' if ar else 'Inactive'}}){% endif %}
 </option>
 {% endfor %}
 </select>
 </label>
-<button type="button" data-open="category">+</button>
-<label>{{'الوحدة' if ar else 'Unit'}}<select name="unit">
+<button type="button" data-open="category" aria-label="{{'إضافة' if ar else 'Add'}} category">+</button></div>
+<div class="lookup"><label>{{'الوحدة' if ar else 'Unit'}}<select name="unit">
 {% for r in units if r.active or (edit and edit.unit==r.code) %}
 <option value="{{r.code}}" {% if r.code==(edit.unit if edit else selected) %}selected{% endif %}>{{r.name_ar if ar else r.name_en}}{% if not r.active %} ({{'معطل' if ar else 'Inactive'}}){% endif %}
 </option>
 {% endfor %}
 </select>
 </label>
-<button type="button" data-open="unit">+</button>
+<button type="button" data-open="unit" aria-label="{{'إضافة' if ar else 'Add'}} unit">+</button></div>
 <label>{{'المورد' if ar else 'Supplier'}}<select name="supplier_id">
 <option value="">—</option>
 {% for v in suppliers if v.active or (edit and edit.supplier_id==v.id) %}
@@ -46,7 +55,7 @@
 </label>
 <label>{{'السعر بالجنيه' if ar else 'Price EGP'}}<input name="price" type="number" min="0" max="100000000" step="0.01" required value="{{'%.2f'|format(edit.price_minor/100) if edit else ''}}">
 </label>
-<div>
+<div class="dimensions">
 {% for k,a,e in [('length_mm','الطول','Length'),('width_mm','العرض','Width'),('thickness_mm','السمك','Thickness')] %}
 <label>{{a if ar else e}} (mm)<input type="number" name="{{k}}" min="1" max="100000" value="{{edit[k] if edit and edit[k] is not none else ''}}">
 </label>
@@ -54,11 +63,11 @@
 <label>
 <input type="checkbox" name="grain" {% if edit and edit.grain %}checked{% endif %}>{{'اتجاه عروق ثابت' if ar else 'Fixed grain direction'}}</label>
 </div>
-<button>{{'حفظ' if ar else 'Save'}}</button>
-<a href="/?lang={{lang}}">{{'إلغاء' if ar else 'Cancel'}}</a>
+<div class="actions"><button>{{icon("check")}}{{'حفظ' if ar else 'Save'}}</button>
+<a href="/?lang={{lang}}">{{'إلغاء' if ar else 'Cancel'}}</a></div>
 </form>
+</dialog>
 {% endif %}
-</section>
 {% if g.user.role!="viewer" %}{% for kind,a,e in [('unit','وحدة قياس','Unit'),('category','تصنيف','Category')] %}
 <dialog id="{{kind}}">
 <p role="alert">
@@ -67,8 +76,8 @@
 <input type="hidden" name="csrf" value="{{session.csrf}}">
 <h2>{{a if ar else e}}</h2>
 <input type="hidden" name="lang" value="{{lang}}">
-<input name="name_ar" required placeholder="الاسم بالعربية">
-<input name="name_en" required placeholder="English name">
+<label>{{"الاسم بالعربية" if ar else "Arabic name"}}<input name="name_ar" required placeholder="الاسم بالعربية"></label>
+<label>{{"الاسم بالإنجليزية" if ar else "English name"}}<input name="name_en" required placeholder="English name"></label>
 <button>{{'حفظ' if ar else 'Save'}}</button>
 <button type="button" >{{'إلغاء' if ar else 'Cancel'}}</button>
 </form>
@@ -76,26 +85,32 @@
 {% endfor %}
 <script defer src="/static/catalog.js">
 </script>
-{% endif %}{% include 'catalog.html' %}
-<section class="scroll">
+{% endif %}<section class="inventory">
+<div class="toolbar">
+<label class="search">{{icon('search')}}<input type="search" id="find" aria-label="{{'بحث' if ar else 'Search'}}" placeholder="{{'ابحث باسم الصنف أو الوحدة' if ar else 'Search by name or unit'}}"></label>
+<select id="filter-category" aria-label="{{'التصنيف' if ar else 'Category'}}"><option value="">{{'كل التصنيفات' if ar else 'All categories'}}</option>{% for c in cats %}<option value="{{c.code}}">{{c.name_ar if ar else c.name_en}}</option>{% endfor %}</select>
+<select id="filter-status" aria-label="{{'الحالة' if ar else 'Status'}}"><option value="">{{'كل الحالات' if ar else 'All statuses'}}</option><option value="1">{{'نشط' if ar else 'Active'}}</option><option value="0">{{'معطل' if ar else 'Inactive'}}</option></select>
+{% if g.user.role!='viewer' %}<button id="add-item">{{icon('plus')}}{{'إضافة صنف' if ar else 'Add item'}}</button>{% endif %}
+</div>
+<div class="table-wrap">
 <table>
 <tr>
-{% for a,e in [('الصنف','Item'),('التصنيف','Category'),('الوحدة','Unit'),('المقاسات مم','Dimensions mm'),('السعر','EGP'),('الحالة','Status'),('إجراءات','Actions')] %}
+{% for a,e in [('الصنف','Item'),('التصنيف','Category'),('الوحدة','Unit'),('المقاسات مم','Dimensions mm'),('السعر (ج.م)','EGP'),('الحالة','Status'),('إجراءات','Actions')] %}
 <th>{{a if ar else e}}</th>
 {% endfor %}
 </tr>
 {% for r in rows %}
-<tr>
-<td>{{r.name_ar if ar else r.name_en}}</td>
+<tr data-cat="{{r.category}}" data-active="{{r.active}}" data-search="{{r.name_ar}} {{r.name_en}} {{ul.get(r.unit,r.unit)}}">
+<td><div class="product"><span class="swatch {{r.category}}">{{icon('library' if r.category=='board' else 'box')}}</span><bdi>{{r.name_ar if ar else r.name_en}}</bdi></div></td>
 <td>{{cl.get(r.category,r.category)}}</td>
 <td>{{ul.get(r.unit,r.unit)}}</td>
-<td>{{r.length_mm or '–'}} × {{r.width_mm or '–'}} × {{r.thickness_mm or '–'}}</td>
+<td dir="ltr">{% if r.length_mm or r.width_mm or r.thickness_mm %}{{r.length_mm or '–'}} × {{r.width_mm or '–'}} × {{r.thickness_mm or '–'}}{% else %}—{% endif %}</td>
 <td>{{'%.2f'|format(r.price_minor/100)}}</td>
-<td>{{('نشط' if r.active else 'معطل') if ar else ('Active' if r.active else 'Inactive')}}</td>
+<td><span class="state {{'on' if r.active}}">{{('نشط'  if r.active else 'معطل') if ar else ('Active' if r.active else 'Inactive')}}</span></td>
 <td>
 {% if g.user.role!='viewer' %}
-<a href="/?lang={{lang}}&edit={{r.id}}">{{'تعديل' if ar else 'Edit'}}</a>
-{% endif %} · <a href="/?lang={{lang}}&history={{r.id}}">{{'الأسعار' if ar else 'History'}}</a>
+<a href="/?lang={{lang}}&edit={{r.id}}">{{icon("edit")}}{{'تعديل' if ar else 'Edit'}}</a>
+ · {% endif %}<a href="/?lang={{lang}}&history={{r.id}}#history">{{icon("history")}}{{'الأسعار' if ar else 'History'}}</a>
 {% if g.user.role!='viewer' %}
 <form class="inline" method="post" action="/toggle/{{r.id}}">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
@@ -106,15 +121,21 @@
 </td>
 </tr>
 {% endfor %}
-</table>
+</table></div>
+<div class="empty" id="empty" {% if rows %}hidden{% endif %}>
+{{icon('box')}}<h3>{{('لا توجد نتائج' if rows else 'المكتبة فارغة') if ar else ('No matching items' if rows else 'Your library is empty')}}</h3>
+{% if rows %}<button class="secondary" id="clear">{{'مسح عوامل التصفية' if ar else 'Clear filters'}}</button>{% elif g.user.role!='viewer' %}<p>{{'أضف أول صنف لبدء تسجيل الخامات والأسعار.' if ar else 'Add your first item to start tracking materials and prices.'}}</p>{% endif %}
+</div>
+<div class="count" aria-live="polite">{{'عدد النتائج' if ar else 'Results'}} <b id="matches">{{rows|length}}</b></div>
 </section>
+
 {% if history %}
-<section>
+<section id="history">
 <h2>{{'تاريخ الأسعار' if ar else 'Price history'}}</h2>
 {% for h in history %}
 <p>{{h.recorded_at}} UTC — {{'%.2f'|format(h.price_minor/100)}} EGP</p>
 {% endfor %}
 </section>
 {% endif %}
-</main>
-</html>
+<div class="catalogs">{% include 'catalog.html' %}</div></main>
+</body></html>

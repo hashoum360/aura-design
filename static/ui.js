@@ -1,0 +1,59 @@
+(() => {
+  const get = id => document.getElementById(id);
+  const dialog = get('item-dialog');
+  if (dialog) {
+    if (dialog.hasAttribute('data-start')) dialog.showModal();
+    get('add-item').onclick = () => {
+      if (dialog.querySelector('[name=id]').value) location.assign('/?lang='+document.documentElement.lang+'#new');
+      else dialog.showModal();
+    };
+    if (location.hash === '#new' && !dialog.open) dialog.showModal();
+    dialog.querySelector('[data-dismiss]').onclick = () => dialog.close();
+  }
+  if (get('find')) {
+    const rows = Array.from(document.querySelectorAll('tr[data-search]'));
+    const normalize = str => str.normalize('NFKC').toLowerCase().replace(/[\u064B-\u065F\u0640]/g,'');
+    const search = get('find'), category = get('filter-category'), status = get('filter-status');
+    const filter = () => {
+      const q = normalize(search.value.trim());
+      let count = 0;
+      for (const row of rows) {
+        row.hidden = !normalize(row.dataset.search).includes(q) ||
+          (category.value && row.dataset.cat !== category.value) ||
+          (status.value && row.dataset.active !== status.value);
+        if (!row.hidden) count++;
+      }
+      get('matches').textContent = count;
+      get('empty').hidden = count !== 0;
+    };
+    for(const field of [search,category,status]) field.addEventListener('input',filter);
+    if(get('clear')) get('clear').onclick = () => {
+      search.value = category.value = status.value = '';
+      filter();
+      search.focus();
+    };
+    filter();
+  }
+  document.querySelectorAll('#result table,article table').forEach(table=>{
+    if (table.parentElement.classList.contains('scroll')) return;
+    const wrapper=document.createElement('div');
+    wrapper.className='table-wrap';
+    table.before(wrapper);
+    wrapper.append(table);
+  });
+  const editor=document.getElementById('editor');
+  if(editor) {
+    const preview=editor.querySelector('[value=preview]');
+    preview.addEventListener('click',()=>{editor.action='/rules#result';});
+    editor.querySelector('[value=save]').addEventListener('click',()=>{editor.action='/rules';});
+  }
+})();
+const shortcuts = Array.from(document.querySelectorAll('.jump a'));
+if (shortcuts.length) {
+  const highlight = () => {
+    const at = shortcuts.filter(a=>document.querySelector(a.hash)?.getBoundingClientRect().top < 140).pop() || shortcuts[0];
+    shortcuts.forEach(a=>a.classList.toggle('active',a===at));
+  };
+  window.addEventListener('scroll',highlight,{passive:true});
+  highlight();
+}
