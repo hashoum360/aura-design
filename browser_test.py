@@ -238,6 +238,8 @@ class Interface(unittest.TestCase):
             expect(loc("#sale")).to_have_count(0)
             click(loc('a[href^="/rules?"]'))
             names(editor, "Price")
+            editor.locator("[name=quote_customer]").fill("Sample Client")
+            editor.locator("[name=vat]").fill("14")
             editor.locator("[name=joint]").select_option("between")
             for k, v in dict(
                 width=1000,
@@ -263,6 +265,11 @@ class Interface(unittest.TestCase):
             expect(loc("#all-cost")).to_have_text("300.00")
             expect(loc("#profit")).to_have_text("75.00")
             expect(loc("#sale")).to_have_text("375.00")
+            expect(loc("#result")).to_contain_text("427.50")
+            for target in ["#order", "#internal"]:
+                with p.expect_download() as pdf:
+                    loc(target).click()
+                assert pdf.value.path().read_bytes().startswith(b"%PDF")
             with p.expect_download() as download:
                 loc("#quote").click()
             assert download.value.path().read_bytes().startswith(b"%PDF")

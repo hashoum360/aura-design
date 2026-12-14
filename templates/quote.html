@@ -1,23 +1,13 @@
 <!doctype html>
 <html lang="{{lang}}" dir="{{'rtl' if ar else 'ltr'}}">
 <meta charset="utf-8"><title>Aura Design · Q-{{number}}</title>
-<style>
-@page{size:A4;margin:22mm 20mm}
-body{font:12pt/1.65 "DejaVu Sans";color:#183343;margin:0}
-header{border-bottom:3pt solid #167367;padding-bottom:5mm;font-weight:bold;color:#14695f;letter-spacing:2pt}
-h1{font-size:27pt;margin:9mm 0 0}
-.meta,footer{color:#506878;font-size:10pt}
-table{margin:9mm 0;width:100%;border-collapse:collapse}
-td{padding:2.6mm 1mm;border-bottom:1px solid #d4e3e3}
-td:last-child{font-weight:bold;text-align:{{'left' if ar else 'right'}}}
-section{background:#e7f4ef;color:#10574d;padding:7mm}
-strong{font-size:23pt;display:block}
-footer{margin-top:9mm}
-</style>
-<header dir="ltr">AURA DESIGN</header>
+<style>{% include "print.css" %}</style>
+<header>{% if logo %}<img src="data:image/png;base64,{{logo}}">{% else %}<svg width="40" height="40" viewBox="0 0 40 40"><path stroke="#b78b4f" stroke-width="2" fill="none" d="M3 34V13L20 4l17 9v21H26V16l-6-3-6 3v18Z M20 4v30"/></svg>{% endif %}{{public.quote_company or "AURA DESIGN"}} <small dir="auto"><bdi dir="ltr">{{public.quote_contact}}</bdi></small></header>
 <h1>{{'عرض سعر' if ar else 'Quotation'}}</h1>
 <div class="meta" dir="ltr">Q-{{number}} &nbsp; / &nbsp; {{issued}}</div>
 <table>
+{% for k in ["customer","phone","spec","delivery","payment"] %}{% if public.get("quote_"+k) %}<tr><td>{{details[k][0 if ar else 1]}}</td><td {% if k=="phone" %}dir="ltr"{% endif %}>{{public["quote_"+k]}}</td></tr>{% endif %}{% endfor %}
+{% if finishes %}<tr><td>{{"تشطيب التصميم" if ar else "Design finishes"}}</td><td>{{finishes|join(" · ")}}</td></tr>{% endif %}
 <tr><td>{{'الصنف' if ar else 'Item'}}</td><td>{{'خزانة حسب الطلب' if ar else 'Custom wardrobe'}}</td></tr>
 <tr><td>{{'الكمية' if ar else 'Quantity'}}</td><td>1</td></tr>
 <tr><td>{{'العرض × الارتفاع × عمق الهيكل' if ar else 'Width × height × carcass depth'}}</td><td dir="ltr">{{size}} mm</td></tr>
@@ -31,6 +21,7 @@ footer{margin-top:9mm}
 {% if interior.rods %}<tr><td>{{"مواسير التعليق" if ar else "Clothes rails"}}</td><td>{{interior.rods}}</td></tr>{% endif %}
 {% endif %}
 </table>
-<section>{{'الإجمالي قبل الضريبة' if ar else 'Total before tax'}}<strong dir="ltr">EGP {{price}}</strong></section>
-<footer>{{'يرجى ذكر رقم العرض عند التواصل لتأكيد المقاسات والمواصفات وموعد التسليم.' if ar else 'Please reference the quotation number when confirming dimensions, specifications and delivery.'}}</footer>
+<section>{{'الإجمالي قبل الضريبة' if ar else 'Total before tax'}} <strong dir="ltr">EGP {{price}}</strong>{% if tax %}<p>{{"الضريبة" if ar else "Tax"}} {{vat}}% · EGP {{tax}}</p>{{"الإجمالي شامل الضريبة" if ar else "Total including tax"}} <strong dir="ltr">EGP {{gross}}</strong>{% endif %}</section>
+<footer>{{"توقيع العميل بالموافقة" if ar else "Approved by customer"}} ___________________ &nbsp; {{"التاريخ" if ar else "Date"}} __________</footer>
+{% include "drawings.html" %}
 </html>

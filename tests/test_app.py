@@ -765,6 +765,9 @@ class AuraDesignTests(unittest.TestCase):
             method="markup",
             rate="50",
             expenses="10.14",
+            vat="14",
+            quote_customer="Sample Client",
+            quote_phone="0123456789",
         )
         self.assertEqual(self.post("/rules", data).status_code, 302)
         self.post("/rules", dict(action="publish", draft="1", generation="1"))
@@ -781,6 +784,28 @@ class AuraDesignTests(unittest.TestCase):
                 check=True,
             ).stdout.decode()
             self.assertIn("396.00", output)
+            self.assertIn("451.44", output)
+            self.assertIn("Sample Client", output)
+            self.assertIn("0123456789", output)
+            self.assertIn("1000.0", output)
+            for doc in ("order", "cost"):
+                path = base + doc + ".pdf?lang=" + lang
+                self.assertEqual(site.app.test_client().get(path).status_code, 302)
+                pdf = self.client.get(path)
+                self.assertEqual(pdf.mimetype, "application/pdf")
+                txt = subprocess.run(
+                    ["pdftotext", "-", "-"],
+                    input=pdf.data,
+                    capture_output=True,
+                    check=True,
+                ).stdout.decode()
+                self.assertNotIn("Sample Client", txt)
+                if doc == "cost":
+                    self.assertIn("253.86", txt)
+                    self.assertIn("132.00", txt)
+                else:
+                    self.assertNotIn("253.86", txt)
+                    self.assertNotIn("451.44", txt)
             for private in (
                 "PRIVATE",
                 "SECRET",
@@ -805,6 +830,36 @@ class AuraDesignTests(unittest.TestCase):
                 ),
                 4,
             )
+
+        for role in ("viewer", "editor"):
+            with site.connect() as c:
+                c.execute("UPDATE users SET role=? WHERE username='test'", (role,))
+            self.assertEqual(self.client.get("/revisions/1/cost.pdf").status_code, 403)
+            self.assertNotIn(
+                b'id="internal"', self.client.get("/rules?revision=1").data
+            )
+
+    def test_tax_and_validity(self):
+        from costing import pricing, InvalidPrice
+
+        cost = dict(total=105, missing=[])
+        fields = dict(method="markup", rate="0", vat="10")
+        self.assertEqual(pricing(cost, fields)["gross"], 116)
+        self.assertNotIn("gross", pricing(dict(cost, missing=["side"]), fields))
+        for vat in ("100.01", "-1", "NaN"):
+            with self.assertRaises(InvalidPrice):
+                pricing(cost, dict(fields, vat=vat))
+
+    def test_projection_measurements(self):
+        from projections import diagram
+
+        r = self.interior_example(doors="2", gap="2", door_thickness="18")
+        front, inside, side, plan = diagram(r)["views"]
+        self.assertEqual(front[2:4], (10000, 20000))
+        self.assertEqual(side[2:4], (6000, 20000))
+        self.assertEqual(plan[2:4], (10000, 6000))
+        self.assertEqual(front[4][-1][:4], (5010, 20, 4970, 19960))
+        self.assertEqual(len(inside[4]), 9)
 
     def interior_example(self, **changes):
         from rules import evaluate, extend

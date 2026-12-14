@@ -1,0 +1,30 @@
+<!doctype html><html lang="{{lang}}" dir="{{'rtl' if ar else 'ltr'}}">
+<meta charset="utf-8"><style>{% include "print.css" %}</style>
+<header dir="ltr">AURA DESIGN · #{{number}} · {{issued}}</header>
+{% if order %}
+<h1>{{'أمر تصنيع' if ar else 'Production order'}} · {{data['name_'+lang]}}</h1>
+<p>{{'التجميع' if ar else 'Joint'}} · {{(('السقف والقاعدة بين الجانبين' if ar else 'Top and bottom between sides') if data.joint=='between' else ('السقف والقاعدة بعرض كامل' if ar else 'Full-width top and bottom'))}}</p>
+<p>{{'سماحية الطرف' if ar else 'Trim per end'}} {{data.inputs.trim/10}} mm · {{'عرض المنشار' if ar else 'Kerf'}} {{data.cost.kerf/10}} mm</p>
+{% if data.options.get("doors") %}<p>{{"الأبواب" if ar else "Doors"}} · {{data.options.doors}} · {{("جرار" if ar else "Sliding") if data.front and data.front.mode=="sliding" else ("مفصلي" if ar else "Hinged")}} · {{"الخلوص" if ar else "Gap"}} {{data.options.gap}} mm</p>{% endif %}
+{% if data.cost.missing %}<p><b>{{"بنود غير مرتبطة. استكمل المواصفات قبل التنفيذ." if ar else "Unlinked items. Complete specifications before manufacture."}}</b></p>{% endif %}
+<h2>{{'قائمة القطع' if ar else 'Parts'}} · mm</h2>
+<table><thead><tr>{% for a,e in [('القطعة','Part'),('الخامة','Stock'),('العدد','Qty'),('النهائي','Finished'),('القطع','Blank'),('السمك','Thickness'),('الشريط بالمتر','Tape (m)')] %}<th>{{a if ar else e}}</th>{% endfor %}</tr></thead>
+{% for p in data.panels %}<tr><td>{{parts[p.part][i]}}{% if p.destinations %} · {{p.destinations|unique|join(', ')}}{% endif %}</td><td>{{data.materials[p.part]['name_'+lang]}} #{{data.materials[p.part].id}}</td><td>{{p.qty}}</td><td dir="ltr">{{p.length/10}} × {{p.depth/10}}</td><td dir="ltr">{{p.blank_length/10}} × {{p.blank_depth/10}}</td><td>{{p.thickness/10}}</td><td>{{'%.4f'|format(p.perimeter*p.qty/10000) if data.tape and p.perimeter is defined else '—'}}</td></tr>{% endfor %}</table>
+<p>{{'إجمالي الشريط' if ar else 'Total edge tape'}} · {{'%.4f'|format(data.tape/10000)}} m</p>
+<h2>{{'الإكسسوارات والخدمات' if ar else 'Hardware and services'}}</h2>
+<table>{% for r in data.cost.lines if r.key!='stock' %}<tr><td>{{bindings[r.key][0][i]}}</td><td>{{r.item['name_'+lang]}}</td><td>{{r.qty}} {{units[r.unit][i]}}</td></tr>{% endfor %}</table>
+{% for k in data.cost.missing if k in bindings %}<p>{{bindings[k][0][i]}} · {{'حدد الصنف قبل التنفيذ' if ar else 'Select item before production'}} · {% if k in data.totals %}{{data.totals[k]/10000 if bindings[k][2]=='m' else data.totals[k]}} {{units[bindings[k][2]][i]}}{% endif %}</p>{% endfor %}
+<p>{{'راجع المقاسات والخلوص واتجاه العروق وترتيب القطع قبل التنفيذ.' if ar else 'Verify dimensions, clearances, grain and cut sequence before manufacture.'}}</p>
+{% include 'drawings.html' %}
+{% include 'sheets.html' %}
+{% else %}
+<h1>{{'تقرير التكلفة الداخلي' if ar else 'Internal cost report'}} · {{data['name_'+lang]}}</h1>
+{% include 'cost_result.html' %}
+{% set pr=data.pricing %}
+{% if pr.sale is defined and pr.sale %}<p>{{'هامش الربح المتوقع من المبيعات قبل الضريبة' if ar else 'Expected pre-tax sales margin'}} · {{'%.2f'|format(pr.profit*100/pr.sale)}}%</p>{% endif %}
+<h2>{{'المتبقي من الألواح' if ar else 'Unused stock'}}</h2>
+{% for r in data.cost.lines if r.key=='stock' %}
+<p>{{r.item['name_'+lang]}} · {{'%.3f'|format((r.purchased-r.used)/100000000)}} m² · {{'%.2f'|format(100*(r.purchased-r.used)/r.purchased)}}%</p>
+{% endfor %}
+<p>{{'المتبقي يشمل فاقد النشر والبواقي القابلة للاستخدام. تكلفة الألواح الكاملة محسوبة مرة واحدة. الربح يعتمد على المصروفات المدخلة.' if ar else 'Unused area includes kerf and reusable offcuts. Full sheets are charged once. Expected profit depends on entered expenses.'}}</p>
+{% endif %}</html>

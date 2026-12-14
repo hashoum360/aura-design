@@ -1,0 +1,28 @@
+{% if drawing %}
+<div class="drawings">
+<h2>{{'مساقط الدولاب' if ar else 'Wardrobe views'}} · #{{number}} · mm</h2>
+<p>{{'الأبعاد المكتوبة هي المرجع. العمق للهيكل دون الأبواب والظهر الخارجي.' if ar else 'Use labelled dimensions. Carcass depth excludes doors and applied back.'}}</p>
+<table class="views" dir="ltr">
+{% for a,e,w,h,boxes in drawing.views %}
+{% if loop.index0%2==0 %}<tr>{% endif %}
+<td><b>{{a if ar else e}}</b>
+{% set scale=[230/w,221/h]|min %}
+{% set left=(300-w*scale)/2 %}
+{% set top=(270-h*scale)/2+12 %}
+<svg width="290" height="270" viewBox="0 0 300 270" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#526967" stroke-width="1" fill="none">
+<path d="M{{left}} {{top-9}} h{{w*scale}} M{{left}} {{top-14}} v10 M{{300-left}} {{top-14}} v10 M{{left-9}} {{top}} v{{h*scale}} M{{left-14}} {{top}} h10 M{{left-14}} {{top+h*scale}} h10"/>
+</g>
+<g font-family="DejaVu Sans" font-size="12" text-anchor="middle" fill="#113e36">
+<text x="150" y="{{top-15}}">{{w/10}}</text>
+<text transform="translate({{left-15}} 147) rotate(-90)">{{h/10}}</text></g>
+{% for x,y,b,c,color in boxes %}
+<rect x="{{left+x*scale}}" y="{{top+y*scale}}" width="{{b*scale}}" height="{{c*scale}}" fill="{{color}}" stroke="#254a46" stroke-width="0.85"/>
+{% endfor %}
+</svg></td>
+{% if loop.index%2==0 %}</tr>{% endif %}
+{% endfor %}</table>
+<table><thead><tr><th>{{'القسم من اليسار' if ar else 'Bay from left'}}</th><th>{{'العرض الصافي' if ar else 'Clear width'}}</th><th>{{'ارتفاع الفتحات من أعلى' if ar else 'Clear heights from top'}}</th><th>{{'الأدراج' if ar else 'Drawers'}}</th><th>{{'محور الماسورة من أعلى الفتحة' if ar else 'Rail centre from opening top'}}</th></tr></thead>
+{% for r in drawing.rows %}<tr><td>{{loop.index}}</td><td>{{r.width/10}}</td><td dir="ltr">{% for o in r.openings %}{{o/10}}{{' / ' if not loop.last}}{% endfor %}</td><td>{{r.drawers}}</td><td>{{r.rod/10 if r.rod else '—'}}</td></tr>{% endfor %}
+</table></div>
+{% endif %}

@@ -46,13 +46,11 @@ def choices(c):
             if table == "materials"
             else ""
         )
-        for row in c.execute(
-            f"""SELECT x.id,x.name_ar,x.name_en,x.unit,x.price_minor
+        for row in c.execute(f"""SELECT x.id,x.name_ar,x.name_en,x.unit,x.price_minor
             FROM {table} x JOIN units_of_measure u ON u.code=x.unit AND u.active=1
             {category}
             WHERE x.active=1
-            ORDER BY x.id"""
-        ):
+            ORDER BY x.id"""):
             groups[table, row["unit"]][str(row["id"])] = dict(row)
     return {key: groups[table, unit] for key, (_, table, unit) in BINDINGS.items()}
 
@@ -223,9 +221,14 @@ def hundredths(raw):
 
 def pricing(cost, form):
     """Calculate a pre-tax selling price with one final half-up rounding."""
-    inputs = {k: form.get(k, "") for k in ("transport", "expenses", "method", "rate")}
+    inputs = {
+        k: form.get(k, "") for k in ("transport", "expenses", "method", "rate", "vat")
+    }
     fees = [hundredths(inputs[k] or "0") for k in ("transport", "expenses")]
     mode = inputs["method"]
+    vat = hundredths(inputs["vat"] or "0")
+    if vat > 10000:
+        raise InvalidPrice
     result = dict(inputs=inputs, transport=fees[0], expenses=fees[1])
     if mode or inputs["rate"]:
         rate = hundredths(inputs["rate"])
@@ -239,4 +242,7 @@ def pricing(cost, form):
         denominator = 10000 - rate if mode == "margin" else 10000
         profit = (base * rate + denominator // 2) // denominator
         result.update(profit=profit, sale=base + profit)
+        if inputs["vat"]:
+            tax = (result["sale"] * vat + 5000) // 10000
+            result.update(tax=tax, gross=result["sale"] + tax)
     return result

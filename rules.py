@@ -307,6 +307,11 @@ def install(app, connect, language):
                         )
                     if payload.get("front", {}).get("conflicts"):
                         abort(409, "تعارض حركة الدرج / Drawer access conflict")
+                    if not payload.get("logo"):
+                        try:
+                            payload["logo"] = documents.logo()
+                        except (OSError, ValueError):
+                            abort(409, "راجع ملف الشعار / Check AURA_LOGO_PNG")
                     payload.update(name_ar=row["name_ar"], name_en=row["name_en"])
                     number = c.execute(
                         "SELECT coalesce(max(revision),0)+1 FROM rule_revisions WHERE set_id=?",
@@ -333,6 +338,7 @@ def install(app, connect, language):
                         result["pricing"].pop("sale", None)
                         result["pricing"].pop("profit", None)
                     result["schema"] = 9
+                    result["public"] = documents.public_details(form)
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
@@ -411,6 +417,7 @@ def install(app, connect, language):
                 values = dict(row)
             if result and not form:
                 values.update(result.get("options", {}))
+                values.update(result.get("public", {}))
                 if result.get("front"):
                     values.update(result["front"]["settings"])
                     values.pop("doors", None)
@@ -455,6 +462,7 @@ def install(app, connect, language):
             boards=boards,
             available=available,
             bindings=costing.BINDINGS,
+            details=documents.DETAILS,
             units=costing.UNITS,
             money=costing.money,
             stale=bool(
