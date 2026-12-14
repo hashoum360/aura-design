@@ -176,3 +176,11 @@ Regression coverage includes invalid content, oversized input, camera orientatio
 - Older records display a derived code using the last stored draft update or publication date. Opening a record does not write changes. The first subsequent save of a legacy draft retains the previous update date. No SQL migration is required.
 - Copying a saved draft or published revision pre-fills dimensions, interior, hardware and material selections, kerf, finishes and company details. The new form has no draft identity, generation, product name, customer details, photo, free-text specifications, delivery or payment terms, expenses, tax or profit settings. No record is created until Save. Preview and save use current catalog rates. Check unavailable items before committing.
 - Only writers may copy. The server rejects copy submissions targeting an existing draft. Existing optimistic generation checks protect ordinary edits. Customer codes are restricted to writers in the studio and excluded from printed output.
+
+### Alpha.16 catalog and service quantities
+
+Startup seeds bilingual starter_items separately from priced rows, matching existing names in either language. First pricing links the real record without creating a fictitious zero rate. Unit additions cover holes, trips, floors, visits and percentages. Service rate history records the calculation basis.
+
+Selectable services use a fixed charge, manual quantity, or design quantities such as panel count, linked sheets, doors, drawers, hinges, lighting length, full panel perimeter or single-face panel area. Perimeter is independent of tape selection. Use manual quantities for partial finishes or multiple coats. Percentage rates apply to purchased sheets and additional materials only. Missing sheet links for sheet-based work, incomplete material costs for percentages and missing manual quantities block calculation. Saved estimates retain their service breakdown.
+
+Local verification covered 55 automated tests, Arabic and English Chromium flows, and migrations from both legacy fixtures. Browser coverage includes first pricing and a two-drawer service calculation.

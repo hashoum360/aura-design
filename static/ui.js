@@ -4,7 +4,7 @@
   if (dialog) {
     if (dialog.hasAttribute('data-start')) dialog.showModal();
     get('add-item').onclick = () => {
-      if (dialog.querySelector('[name=id]').value) location.assign('/?lang='+document.documentElement.lang+'#new');
+      if (dialog.querySelector('[name=id]').value || dialog.querySelector('[name=starter]')) location.assign('/?lang='+document.documentElement.lang+'#new');
       else dialog.showModal();
     };
     if (location.hash === '#new' && !dialog.open) dialog.showModal();
@@ -115,4 +115,36 @@ if (shortcuts.length) {
   };
   field.addEventListener('input', filter);
   filter();
+})();
+
+(() => {
+  const search = document.getElementById('pending-query');
+  if (search) search.oninput = () => {
+    const q = search.value.trim().toLowerCase();
+    for (const group of document.querySelectorAll('#pending details')) {
+      const items = [...group.querySelectorAll('[data-pending]')];
+      items.forEach(item => item.hidden = !item.dataset.pending.toLowerCase().includes(q));
+      group.hidden = items.every(item => item.hidden);
+      if (q && !group.hidden) group.open = true;
+    }
+  };
+  const basis = document.getElementById('basis');
+  if (basis) {
+    const unit = basis.form.elements.unit;
+    basis.onchange = () => {
+      const codes = basis.selectedOptions[0].dataset.units.split(',').filter(Boolean);
+      if (codes.length && !codes.includes(unit.value)) {
+        unit.value = codes.find(code => [...unit.options].some(o => o.value === code)) || '';
+      }
+      basis.form.elements.price.placeholder = basis.value === 'percent' ? '%' : 'EGP';
+    };
+  }
+  for (const row of document.querySelectorAll('.service-choices>div')) {
+    const quantity = row.querySelector('input[type=number]');
+    const check = row.querySelector('input[type=checkbox]');
+    if (!quantity || !check) continue;
+    check.onchange = () => { quantity.required = check.checked; };
+    check.onchange();
+    quantity.oninput = () => { check.checked = !!quantity.value; check.onchange(); };
+  }
 })();

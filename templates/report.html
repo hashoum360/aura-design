@@ -12,7 +12,7 @@
 {% for p in data.panels %}<tr><td>{{parts[p.part][i]}}{% if p.destinations %} · {{p.destinations|unique|join(', ')}}{% endif %}</td><td>{{data.materials[p.part]['name_'+lang]}} #{{data.materials[p.part].id}}</td><td>{{p.qty}}</td><td dir="ltr">{{p.length/10}} × {{p.depth/10}}</td><td dir="ltr">{{p.blank_length/10}} × {{p.blank_depth/10}}</td><td>{{p.thickness/10}}</td><td>{{'%.4f'|format(p.perimeter*p.qty/10000) if data.tape and p.perimeter is defined else '—'}}</td></tr>{% endfor %}</table>
 <p>{{'إجمالي الشريط' if ar else 'Total edge tape'}} · {{'%.4f'|format(data.tape/10000)}} m</p>
 <h2>{{'الإكسسوارات والخدمات' if ar else 'Hardware and services'}}</h2>
-<table>{% for r in data.cost.lines if r.key!='stock' %}<tr><td>{{bindings[r.key][0][i]}}</td><td>{{r.item['name_'+lang]}}</td><td>{{r.qty}} {{units[r.unit][i]}}</td></tr>{% endfor %}</table>
+<table>{% for r in data.cost.lines if r.key!='stock' and r.item.basis!='percent' %}<tr><td>{{r.item.label[i] if r.key=='extra' else bindings[r.key][0][i]}}</td><td>{{r.item['name_'+lang]}}</td><td>{{r.qty}} {{r.item['unit_'+lang] if r.key=='extra' else units[r.unit][i]}}</td></tr>{% endfor %}</table>
 {% for k in data.cost.missing if k in bindings %}<p>{{bindings[k][0][i]}} · {{'حدد الصنف قبل التنفيذ' if ar else 'Select item before production'}} · {% if k in data.totals %}{{data.totals[k]/10000 if bindings[k][2]=='m' else data.totals[k]}} {{units[bindings[k][2]][i]}}{% endif %}</p>{% endfor %}
 <p>{{'راجع المقاسات والخلوص واتجاه العروق وترتيب القطع قبل التنفيذ.' if ar else 'Verify dimensions, clearances, grain and cut sequence before manufacture.'}}</p>
 {% include 'drawings.html' %}

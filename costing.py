@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 import re
+import catalog
 
 # label, source, required unit
 BINDINGS = {
@@ -40,6 +41,11 @@ def money(n):
 
 def choices(c):
     groups = defaultdict(dict)
+    extras = {}
+    for row in c.execute(
+        """SELECT s.id,s.name_ar,s.name_en,s.price_minor,s.unit,r.basis,u.name_ar AS unit_ar,u.name_en AS unit_en FROM manufacturing_services s JOIN service_rules r ON r.service_id=s.id JOIN units_of_measure u ON u.code=s.unit WHERE s.active=1 AND u.active=1 AND r.basis!='legacy' ORDER BY s.id"""
+    ):
+        extras[str(row["id"])] = dict(row, label=list(catalog.BASES[row["basis"]]))
     for table in ("materials", "manufacturing_services"):
         category = (
             "JOIN categories k ON k.code=x.category AND k.active=1 AND k.code!='board'"
@@ -51,8 +57,13 @@ def choices(c):
             {category}
             WHERE x.active=1
             ORDER BY x.id"""):
+            if table == "manufacturing_services" and str(row["id"]) in extras:
+                continue
             groups[table, row["unit"]][str(row["id"])] = dict(row)
-    return {key: groups[table, unit] for key, (_, table, unit) in BINDINGS.items()}
+    return dict(
+        {key: groups[table, unit] for key, (_, table, unit) in BINDINGS.items()},
+        extras=extras,
+    )
 
 
 def pack(board, blanks, kerf, layout=None):
@@ -132,6 +143,94 @@ class InvalidBinding(ValueError):
     pass
 
 
+def extra_services(result, form, available, lines, missing):
+    from decimal import Decimal, ROUND_HALF_UP
+
+    selected = {}
+    panels = result["panels"]
+    doors = sum(p["qty"] for p in panels if p["part"] == "door")
+    sliding = result.get("front", {}).get("mode") == "sliding"
+    trim = 2 * result.get("inputs", {}).get("trim", 0)
+    material_cost = sum(
+        r["amount"]
+        for r in lines
+        if r["key"] == "stock" or BINDINGS[r["key"]][1] == "materials"
+    )
+    quantities = {
+        "pieces": sum(p["qty"] for p in panels),
+        "sheets": sum(int(r["qty"]) for r in lines if r["key"] == "stock"),
+        "doors": doors,
+        "sliding": doors if sliding else 0,
+        "hinged": 0 if sliding else doors,
+        "drawers": result.get("interior", {}).get("total_drawers", 0),
+        "hinges": result["totals"].get("hinges", 0),
+        "lighting": Decimal(result["totals"].get("lighting", 0)) / 10000,
+        "fixed": 1,
+        "percent": Decimal(material_cost) / 100,
+    }
+    for field in form:
+        if not field.startswith("extra_") or not form.get(field):
+            continue
+        code = field[6:]
+        service = available.get("extras", {}).get(code)
+        if not service:
+            raise InvalidBinding
+        basis = service["basis"]
+        raw = ""
+        if basis == "manual":
+            raw = form.get("qty_" + code, "")
+            if not re.fullmatch(r"[0-9]{1,7}(?:\.[0-9]{1,4})?", raw):
+                raise InvalidBinding
+            qty = Decimal(raw)
+            if service["unit"] in (
+                "piece",
+                "set",
+                "sheet",
+                "hole",
+                "trip",
+                "floor",
+                "visit",
+            ) and qty != int(qty):
+                raise InvalidBinding
+        elif basis == "perimeter":
+            qty = Decimal(sum(p["perimeter"] * p["qty"] for p in panels)) / 10000
+        elif basis == "area":
+            qty = (
+                Decimal(
+                    sum(
+                        (p["blank_length"] - trim)
+                        * (p["blank_depth"] - trim)
+                        * p["qty"]
+                        for p in panels
+                    )
+                )
+                / 100000000
+            )
+        else:
+            qty = Decimal(quantities[basis])
+        if (
+            basis == "percent"
+            and missing
+            or basis == "sheets"
+            and any(p["part"] not in result["materials"] for p in panels)
+        ):
+            raise InvalidBinding
+        if qty <= 0 and basis != "percent":
+            raise InvalidBinding
+        amount = qty * service["price_minor"] / (100 if basis == "percent" else 1)
+        selected[code] = dict(item=service, manual=raw)
+        lines.append(
+            dict(
+                key="extra",
+                item=service,
+                qty=format(qty, "f"),
+                unit=service["unit"],
+                amount=int(amount.to_integral_value(rounding=ROUND_HALF_UP)),
+            )
+        )
+    return selected
+
+
 def estimate(result, form, available, kerf):
     lines = []
     missing = []
@@ -192,7 +291,9 @@ def estimate(result, form, available, kerf):
         amount = (qty * item["price_minor"] + divisor // 2) // divisor
         label = f"{qty//10000}.{qty%10000:04d}" if unit == "m" else str(qty)
         lines.append(dict(key=key, item=item, unit=unit, qty=label, amount=amount))
+    extras = extra_services(result, form, available, lines, missing)
     return dict(
+        extras=extras,
         lines=lines,
         missing=missing,
         selected=selected,
@@ -203,6 +304,9 @@ def estimate(result, form, available, kerf):
 
 def valid(result, available):
     return all(
+        available["extras"].get(code) == entry["item"]
+        for code, entry in result.get("cost", {}).get("extras", {}).items()
+    ) and all(
         available[key].get(str(item["id"])) == item
         for key, item in result.get("cost", {}).get("selected", {}).items()
     )

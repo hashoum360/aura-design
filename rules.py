@@ -473,9 +473,9 @@ def install(app, connect, language):
                 except costing.InvalidBinding:
                     result = None
                     error = (
-                        "تحقق من توافر الصنف أو الخدمة ووجود الكمية المطلوبة"
+                        "راجع توافر البند والكمية. أدخل الكميات اليدوية وحدد الألواح قبل حساب عددها وأكمل تسعير الخامات قبل احتساب النسبة."
                         if ar
-                        else "Check the selected item or service and its required quantity."
+                        else "Check availability and positive quantities. Enter manual quantities, link sheets before counting them and price materials before applying percentages."
                     )
                 except ValueError:
                     result = None
@@ -514,6 +514,9 @@ def install(app, connect, language):
                 values.update(result.get("pricing", {}).get("inputs", {}))
                 if "cost" in result:
                     cost = result["cost"]
+                    for code, extra in cost.get("extras", {}).items():
+                        values["extra_" + code] = "1"
+                        values["qty_" + code] = extra["manual"]
                     values["kerf"] = cost["kerf"] / 10
                     values.update(
                         {"cost_" + k: str(v["id"]) for k, v in cost["selected"].items()}

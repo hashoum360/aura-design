@@ -1,3 +1,4 @@
+import catalog
 import rules
 import os, security, storage
 import sqlite3, uuid, unicodedata
@@ -105,6 +106,7 @@ def init():
 
         storage.migrate(c)
         rules.migrate(c)
+        catalog.migrate(c, key)
 
 
 def language():
@@ -203,6 +205,7 @@ def index():
                         "INSERT INTO price_history(material_id,price_minor) VALUES(?,?)",
                         (mid, p),
                     )
+                catalog.link(c, "material", request.form.get("starter"), mid, a, e)
                 return redirect(url_for("index", lang=lang))
             except (ValueError, InvalidOperation, KeyError, sqlite3.IntegrityError):
                 c.rollback()
@@ -213,6 +216,7 @@ def index():
                 )
         units = c.execute("SELECT * FROM units_of_measure ORDER BY rowid").fetchall()
         cats = c.execute("SELECT * FROM categories ORDER BY rowid").fetchall()
+        pending, starter = catalog.preview(c, "material", request.args.get("starter"))
         rows = c.execute("SELECT * FROM materials ORDER BY id DESC").fetchall()
         edit = c.execute(
             "SELECT * FROM materials WHERE id=?", (request.args.get("edit"),)
@@ -229,7 +233,10 @@ def index():
             units=units,
             cats=cats,
             rows=rows,
-            edit=edit,
+            edit=edit or starter,
+            starter=starter,
+            pending=pending,
+            groups=catalog.GROUPS,
             history=history,
             error=error or request.args.get("error"),
             selected=request.args.get("unit"),
@@ -321,6 +328,26 @@ def operations():
                         ).fetchone()
                     ):
                         raise ValueError()
+                    basis = request.form.get("basis")
+                    previous = c.execute(
+                        "SELECT basis FROM service_rules WHERE service_id=?", (mid,)
+                    ).fetchone()
+                    old_basis = previous[0] if previous else "legacy"
+                    if basis is None:
+                        basis = old_basis
+                    if (
+                        basis == "legacy"
+                        and u not in ("piece", "set", "m")
+                        and not (old and old["unit"] == u and old_basis == "legacy")
+                    ):
+                        basis = "manual"
+                    allowed = catalog.allowed(c)
+                    if (
+                        basis not in catalog.BASES
+                        or (basis in allowed and u not in allowed[basis])
+                        or (basis == "percent" and p > 10000)
+                    ):
+                        raise ValueError
                     vals = (a, e, u, p)
                     fields = "name_ar,name_en,unit,price_minor"
                     if mid and not old:
@@ -339,28 +366,46 @@ def operations():
                             + ")",
                             vals,
                         ).lastrowid
-                    if not old or old["price_minor"] != p:
-                        c.execute(
+                    catalog.link(c, "service", request.form.get("starter"), mid, a, e)
+                    c.execute(
+                        "INSERT INTO service_rules(service_id,basis) VALUES(?,?) ON CONFLICT(service_id) DO UPDATE SET basis=excluded.basis",
+                        (mid, basis),
+                    )
+                    if (
+                        not old
+                        or old["price_minor"] != p
+                        or old_basis != basis
+                        or old["unit"] != u
+                    ):
+                        history_id = c.execute(
                             "INSERT INTO service_price_history(service_id,price_minor) VALUES(?,?)",
                             (mid, p),
+                        ).lastrowid
+                        c.execute(
+                            "INSERT INTO service_rate_basis(history_id,basis,unit) VALUES(?,?,?)",
+                            (history_id, basis, u),
                         )
                 return redirect(url_for("operations", lang=lang))
             except (ValueError, KeyError, InvalidOperation, sqlite3.IntegrityError):
                 c.rollback()
                 error = "راجع البيانات" if ar else "Check input values"
-        services = c.execute("SELECT * FROM manufacturing_services").fetchall()
+        pending, starter = catalog.preview(c, "service", request.args.get("starter"))
+        allowed = catalog.allowed(c)
+        services = c.execute(
+            "SELECT s.*,coalesce(r.basis,'legacy') AS basis,(SELECT category FROM starter_items WHERE service_id=s.id LIMIT 1) AS group_name FROM manufacturing_services s LEFT JOIN service_rules r ON s.id=r.service_id"
+        ).fetchall()
         units = c.execute("SELECT * FROM units_of_measure").fetchall()
         kind = request.args.get("kind")
-        table = "manufacturing_services" if kind == "service" else None
-        edit = (
-            c.execute(
-                f"SELECT * FROM {table} WHERE id=?", (request.args.get("edit"),)
-            ).fetchone()
-            if table
-            else None
+        edit = next(
+            (
+                r
+                for r in services
+                if str(r["id"]) == request.args.get("edit") and kind == "service"
+            ),
+            None,
         )
         history = c.execute(
-            "SELECT * FROM service_price_history WHERE service_id=? ORDER BY id DESC",
+            "SELECT h.*,b.basis,b.unit FROM service_price_history h LEFT JOIN service_rate_basis b ON b.history_id=h.id WHERE h.service_id=? ORDER BY h.id DESC",
             (request.args.get("history"),),
         ).fetchall()
     return render_template(
@@ -370,7 +415,12 @@ def operations():
         services=services,
         units=units,
         kind=kind,
-        edit=edit,
+        edit=edit or starter,
+        starter=starter,
+        pending=pending,
+        groups=catalog.GROUPS,
+        bases=catalog.BASES,
+        allowed=allowed,
         error=error,
         history=history,
         ul={u["code"]: u["name_ar" if ar else "name_en"] for u in units},

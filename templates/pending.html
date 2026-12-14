@@ -1,0 +1,19 @@
+{% if pending %}
+<section class="pending" id="pending">
+<h2>{{'بانتظار التسعير' if ar else 'Awaiting prices'}} <small>{{pending|length}}</small></h2>
+<p>{{'اختر الاسم وحدد السعر لتفعيل البند في التسعير. أدخل مقاسات الألواح الفعلية قبل حفظها.' if ar else 'Select a name and enter its rate to enable costing. Boards also need actual dimensions.'}}</p>
+<label>{{'بحث في الأسماء غير المسعّرة' if ar else 'Search unpriced names'}}<input type="search" id="pending-query"></label>
+{% for key,label in groups.items() %}
+{% set items=pending|selectattr('category','equalto',key)|list %}
+{% if items %}
+<details open><summary>{{label[0 if ar else 1]}} · {{items|length}}</summary>
+<div class="pending-items">
+{% for item in items %}<div data-pending="{{item.name_ar}} {{item.name_en}}">
+{% if g.user.role!='viewer' %}<a href="?lang={{lang}}&starter={{item.id}}#{{'service' if item.kind=='service' else 'pending'}}">{% endif %}
+{{item.name_ar if ar else item.name_en}}
+{% if g.user.role!='viewer' %}</a>{% endif %}
+<small>{{ul.get(item.unit,item.unit)}}</small></div>{% endfor %}
+</div></details>
+{% endif %}{% endfor %}
+</section>
+{% endif %}

@@ -81,6 +81,12 @@ with tempfile.TemporaryDirectory() as tmp:
     import app
 
     app.init()
+    original_units = before["units_of_measure"]
+    before["units_of_measure"] = original_units + [
+        (code, a, e, app.key(a), app.key(e), 1)
+        for code, a, e in app.catalog.EXTRA_UNITS
+        if code not in {row[0] for row in original_units}
+    ]
     with app.connect() as c:
         if len(sys.argv) > 2:
             assert tuple(c.execute("SELECT * FROM users").fetchone()) == (
