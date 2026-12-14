@@ -30,6 +30,7 @@
 {% if price.sale is defined %}
 <p>{{'الربح' if ar else 'Profit'}} · <b id="profit">{{money(price.profit)}}</b> EGP</p>
 <h2>{{'سعر البيع قبل الضريبة' if ar else 'Selling price before tax'}} · <b id="sale">{{money(price.sale)}}</b> EGP</h2>
+{% if price.gross is defined %}<p>{{"الضريبة" if ar else "Tax"}} {{price.inputs.vat}}% · {{money(price.tax)}} EGP</p><h2>{{"شامل الضريبة" if ar else "Including tax"}} · {{money(price.gross)}} EGP</h2>{% endif %}
 {% endif %}
 {% endif %}
 {% endif %}

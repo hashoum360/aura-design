@@ -153,3 +153,13 @@ Local checks passed 44 backend tests, two upgrade paths and two Chromium flows. 
 Each cut part contributes 2 × (trimmed length + trimmed width) × quantity. Both dimensions come from the blank less two trim allowances. Include backs, doors, internal parts and drawer components. Exclude saw kerf, offcuts and waste. This changes costing without changing cutting dimensions.
 
 A positive edge thickness or either metre binding enables tape. Select the tape material in direct costs. Select edge banding labour only for a separate service charge. Both rows use the same length, rounded only when calculating each line amount. Zero thickness and neither binding retain the untaped option. Saved results without a perimeter marker retain their original lengths and prices until the draft is recalculated. Published revisions are immutable.
+
+## Published documents in alpha.13
+
+Save the design and publish with an admin account. Documents are generated from the saved revision. Customer fields, pricing inputs and the configured PNG logo are captured in the snapshot. No SQL schema change is required.
+
+- Customer quotation requires a complete sale price. Public fields are optional and printed verbatim as escaped text, up to 180 characters each. Use the specifications field for customer-approved material names and colours. Internal names and rates stay out of this PDF. Handwritten approval and date lines are provided.
+- Tax is optional, from 0 to 100 percent with two decimal places. Apply it to the rounded pre-tax price and round half up to piastres. Unset means a pre-tax quotation. Confirm the applicable rate before sending.
+- The production order requires linked boards and saved placements. It includes blank and finished dimensions, edge lengths when available, selected hardware and services, and sheet maps. Check unresolved items and verify grain, clearances, hardware, drilling and cut sequence manually. Coordinates on sheet maps start at the top left. This is not a machine program.
+- Front, interior, side and plan views each fit their own frame. Use labelled millimetres, never measure paper. Side and plan show carcass dimensions, excluding applied back and doors. Bays count from physical left. Colours are illustrative. Legacy results retain original prices and may lack drawing details.
+- The cost PDF is restricted to admins. Existing authenticated studio access to cost figures is unchanged. Keep staff accounts and backups private. Customer fields are stored in the local database. Only share the quotation externally. Profit is after entered costs and before tax. Unused area includes reusable remnants and kerf, without a second waste charge.

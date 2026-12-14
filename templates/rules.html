@@ -11,7 +11,7 @@
 </div>
     <nav class="jump">
     {% if writer and not revision %}
-    {% for target,a,b in [('frame','الهيكل','Frame'),('inside','التقسيمات','Interior'),('doors','الأبواب','Doors'),('boards','الخامات','Boards'),('cost','التسعير','Pricing')] %}<a href="#{{target}}">{{a if ar else b}}</a>{% endfor %}
+    {% for target,a,b in [('frame','الهيكل','Frame'),('inside','التقسيمات','Interior'),('doors','الأبواب','Doors'),('boards','الخامات','Boards'),('cost','التسعير','Pricing'),('customer','العميل','Customer')] %}<a href="#{{target}}">{{a if ar else b}}</a>{% endfor %}
     {% endif %}
     {% if result %}<a href="#result">{{'المعاينة' if ar else 'Preview'}}</a>{% endif %}
     <a href="#designs">{{'التصاميم المحفوظة' if ar else 'Saved designs'}}</a></nav>
@@ -35,6 +35,10 @@
 </div>
 {% include 'components.html' %}
 {% include "cost_form.html" %}
+<h3 id="customer">{{"عرض سعر العميل" if ar else "Customer quotation"}}</h3>
+<p>{{"اختياري. تظهر هذه البيانات للعميل عند الطباعة. لا تكتب التكاليف أو الملاحظات الداخلية هنا." if ar else "Optional. These fields appear in the printed quotation. Keep internal costs and notes out of them."}}</p>
+<div class="grid">{% for key,label in details.items() %}<label>{{label[i]}}<input name="quote_{{key}}" maxlength="180" value="{{values.get('quote_'+key,'')}}"></label>{% endfor %}
+<label>{{"نسبة الضريبة الاختيارية" if ar else "Optional tax rate"}} %<input name="vat" type="number" min="0" max="100" step="0.01" value="{{values.get('vat','')}}"></label></div>
 <div class="actions sticky"><button name="action" value="preview">{{'معاينة' if ar else 'Preview'}}</button>
 <button name="action" value="save">{{'حفظ المسودة' if ar else 'Save draft'}}</button>
 <a href="?lang={{lang}}">{{'مسودة جديدة' if ar else 'New draft'}}</a></div>
@@ -56,10 +60,12 @@
 <p>{{revision.author}} · {{revision.created}} UTC</p>{% endif %}
 {% if revision %}
 <nav>
+{% if admin and result.cost and result.pricing %}<a id="internal" href="/revisions/{{revision.id}}/cost.pdf?lang={{lang}}">{{"تقرير التكلفة الداخلي" if ar else "Internal cost report"}} PDF</a>{% endif %}
 {% if result.pricing and result.pricing.sale is defined and not result.cost.missing %}
 <a id="quote" href="/revisions/{{revision.id}}/quote.pdf?lang={{lang}}">{{'عرض سعر للعميل' if ar else 'Customer quotation'}} PDF</a>
 {% endif %}
 {% if result.schema>=5 and result.materials|length==result.panels|map(attribute="part")|unique|list|length %}
+<a id="order" href="/revisions/{{revision.id}}/order.pdf?lang={{lang}}">{{"أمر التصنيع" if ar else "Production order"}} PDF</a>
 <a id="workshop" href="/revisions/{{revision.id}}/workshop?lang={{lang}}">{{'مخططات التقطيع' if ar else 'Sheet layouts'}}</a>
 <a id="csv" href="/revisions/{{revision.id}}/cuts.csv?lang={{lang}}">{{'قائمة القطع' if ar else 'Cut list'}} CSV</a>
 {% else %}
