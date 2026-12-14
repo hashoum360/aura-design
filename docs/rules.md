@@ -163,3 +163,9 @@ Save the design and publish with an admin account. Documents are generated from 
 - The production order requires linked boards and saved placements. It includes blank and finished dimensions, edge lengths when available, selected hardware and services, and sheet maps. Check unresolved items and verify grain, clearances, hardware, drilling and cut sequence manually. Coordinates on sheet maps start at the top left. This is not a machine program.
 - Front, interior, side and plan views each fit their own frame. Use labelled millimetres, never measure paper. Side and plan show carcass dimensions, excluding applied back and doors. Bays count from physical left. Colours are illustrative. Legacy results retain original prices and may lack drawing details.
 - The cost PDF is restricted to admins. Existing authenticated studio access to cost figures is unchanged. Keep staff accounts and backups private. Customer fields are stored in the local database. Only share the quotation externally. Profit is after entered costs and before tax. Unused area includes reusable remnants and kerf, without a second waste charge.
+
+## Optional product photo in alpha.14
+
+Editors and admins may attach one JPEG to a draft. The server decodes and rotates it, strips original metadata, and stores a recompressed copy up to 1600 pixels on its longest side in the existing JSON snapshot. Previews return signed image bytes to the form. No original file, public media URL or schema migration is needed. Revisions and backups include the picture, so allow for database growth. Removing a draft photo does not erase published copies. The customer PDF preserves the aspect ratio and keeps the dimensional drawings. Workshop and cost PDFs exclude the attachment.
+
+Regression coverage includes invalid content, oversized input, camera orientation, preview persistence, replacement, deletion and immutable publication. Both browser languages exercise the file input and quotation download.

@@ -3,6 +3,7 @@
 import json
 import costing
 import documents
+import photos
 import interior
 import fronts
 import re
@@ -280,6 +281,8 @@ def install(app, connect, language):
         form = request.form
         draft_id = request.values.get("draft", "")
         result = error = revision = None
+        photo = ""
+        removed = bool(form.get("remove_photo"))
         values = {}
         with connect() as c:
             c.execute("BEGIN IMMEDIATE" if request.method == "POST" else "BEGIN")
@@ -330,6 +333,13 @@ def install(app, connect, language):
                     abort(400)
                 values = form
                 try:
+                    photo = photos.previous(c, draft_id)
+                    upload = request.files.get("quote_photo")
+                    if upload:
+                        photo = photos.normalize(upload)
+                        removed = False
+                    elif removed:
+                        photo = ""
                     result = extend(form, evaluate(form), boards)
                     kerf = tenths(form.get("kerf") or "0")
                     result["cost"] = costing.estimate(result, form, available, kerf)
@@ -339,6 +349,8 @@ def install(app, connect, language):
                         result["pricing"].pop("profit", None)
                     result["schema"] = 9
                     result["public"] = documents.public_details(form)
+                    if photo:
+                        result["photo"] = photo
                     if action == "save":
                         names = [
                             form.get("name_" + l, "").strip() for l in ["ar", "en"]
@@ -361,6 +373,12 @@ def install(app, connect, language):
                         return redirect(
                             url_for("rules_page", lang=lang, draft=draft_id)
                         )
+                except photos.InvalidPhoto:
+                    error = (
+                        "اختر صورة JPEG سليمة حتى 8 ميجابايت و25 مليون بكسل."
+                        if ar
+                        else "Select a valid JPEG up to 8 MiB and 25 megapixels."
+                    )
                 except fronts.InvalidFront:
                     result = None
                     error = (
@@ -416,6 +434,7 @@ def install(app, connect, language):
                 result = json.loads(row["draft"])
                 values = dict(row)
             if result and not form:
+                photo = result.get("photo", "")
                 values.update(result.get("options", {}))
                 values.update(result.get("public", {}))
                 if result.get("front"):
@@ -447,7 +466,8 @@ def install(app, connect, language):
                 else []
             )
             history = c.execute(
-                "SELECT * FROM rule_revisions ORDER BY id DESC"
+                "SELECT id,revision,json_extract(payload, ?) AS title FROM rule_revisions ORDER BY id DESC",
+                ("$.name_" + lang,),
             ).fetchall()
         return render_template(
             "rules.html",
@@ -480,5 +500,8 @@ def install(app, connect, language):
             draft_id=draft_id,
             drafts=drafts,
             revision=revision,
-            history=[(r, json.loads(r["payload"])["name_" + lang]) for r in history],
+            history=[(r, r["title"]) for r in history],
+            photo=photo,
+            photo_signature=photos.signature(photo) if photo and request.form else "",
+            removed=removed,
         )

@@ -57,3 +57,45 @@ if (shortcuts.length) {
   window.addEventListener('scroll',highlight,{passive:true});
   highlight();
 }
+
+(() => {
+  const file = document.getElementById('quote-photo');
+  if (!file) return;
+  const image = document.getElementById('photo-preview');
+  const remove = file.form.elements.remove_photo;
+  const label = document.getElementById('remove-label');
+  const message = document.getElementById('photo-message');
+  const saved = image.getAttribute('src');
+  const ar = document.documentElement.lang === 'ar';
+  let url;
+  function show(src) {
+    if (url) URL.revokeObjectURL(url);
+    url = src?.startsWith('blob:') ? src : null;
+    if (src) image.src = src;
+    else image.removeAttribute('src');
+    image.hidden = !src;
+    label.hidden = !src && !remove.checked;
+  }
+  function reject() {
+    file.value = '';
+    message.textContent = ar ? 'اختر صورة JPEG سليمة حتى 8 ميجابايت و25 مليون بكسل.' : 'Choose a valid JPEG up to 8 MiB and 25 megapixels.';
+    show(remove.checked ? null : saved);
+  }
+  image.onerror = () => { if (url) reject(); };
+  image.onload = () => {
+    if (url && image.naturalWidth * image.naturalHeight > 25000000) reject();
+  };
+  file.onchange = () => {
+    message.textContent = '';
+    const photo = file.files[0];
+    if (!photo) return show(remove.checked ? null : saved);
+    if (photo.size > 8 * 1024 ** 2 || (photo.type && photo.type !== 'image/jpeg')) return reject();
+    remove.checked = false;
+    show(URL.createObjectURL(photo));
+  };
+  remove.onchange = () => {
+    file.value = '';
+    message.textContent = '';
+    show(remove.checked ? null : saved);
+  };
+})();

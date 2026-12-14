@@ -64,6 +64,7 @@ def quote_html(row, data, lang):
         interior=data.get("interior"),
         price=money(data["pricing"]["sale"]),
         public=data.get("public", {}),
+        photo=data.get("photo",""),
         details=DETAILS,
         logo=data.get("logo", ""),
         drawing=diagram(data),
