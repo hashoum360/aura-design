@@ -26,9 +26,9 @@ For a test fixture only, put the top and bottom between two 18 mm sides in a 100
 
 Open /rules from either catalog. Editors and admins can preview a single rectangular carcass and save named drafts. Admins publish the last saved draft. Viewers see published snapshots only. Changing a published design requires editing the draft and publishing another revision. A 409 means another save or publication changed the draft. Reopen it before retrying.
 
-Dimensions are in mm with one decimal place. The preview treats the two sides as equally thick and the top and bottom as equally thick. Enter finished depth including front tape. Each of the four panels has one taped front edge if tape thickness is positive. Zero disables tape. Add trim twice to the finished length and twice to the depth after subtracting front tape. Tape length excludes waste. Outer dimensions are capped at 100000 mm and thicknesses and trim at 1000 mm as input guards. No presets are seeded.
+Dimensions are in mm with one decimal place. The preview treats the two sides as equally thick and the top and bottom as equally thick. Enter finished depth including front tape. Front thickness adjusts the cutting depth. See the full perimeter pricing rule below. Add trim twice to the finished length and twice to the depth after subtracting front tape. Tape length excludes waste. Outer dimensions are capped at 100000 mm and thicknesses and trim at 1000 mm as input guards. No presets are seeded.
 
-For a 1000 × 2000 × 600 mm fixture with 18 mm sides, 20 mm horizontal panels, 1 mm tape and 2 mm trim per end, the between-sides option yields two 964 × 600 mm horizontal panels with blanks of 968 × 603 mm. The four front edges use 5928 mm of tape. Full-width assembly instead gives 1960 mm finished side length.
+For a 1000 × 2000 × 600 mm fixture with 18 mm sides, 20 mm horizontal panels, 1 mm tape and 2 mm trim per end, the between-sides option yields two 964 × 600 mm horizontal panels with blanks of 968 × 603 mm. The trimmed pieces use 16.648 m of tape. Full-width assembly instead gives 1960 mm finished side length.
 
 The alpha stores dimensions and calculated outputs together. It does not yet bind catalog materials, separate reusable parameters from project dimensions, compare versions side by side or implement the remaining back, door, hardware and lighting stages above. It is not a production cut list. Use a private copy when migrating. Restore pre-alpha backups through the matching version before upgrading a copy.
 
@@ -60,13 +60,13 @@ On /rules, select boards for the calculated panels and enter kerf in mm. A blank
 - Group trimmed blanks across parts by board ID. Sort by descending area. Place each into the first fitting free rectangle, trying the entered orientation first. Rotate only for unrestricted grain. Split the free space into two disjoint strips with kerf deducted between adjacent blanks. Open another sheet only if none fits.
 - Charge whole sheets. Utilization is blank area divided by purchased area. It includes trim in the blank area. This deterministic estimate does not optimize nesting, reuse offcuts from other orders, reserve perimeter trim or account for defects.
 - Hinges and brackets use pieces. Tape and lighting use linear metres. Only active items in active categories and units can be selected. Choose the correct product manually. Unit compatibility alone cannot establish its suitability.
-- Optional services cover cutting per blank, edging per metre of carcass tape and one assembly set. No automatic conversion between custom units. Unselected services are excluded. Hardware and services use the stable piece, m or set code.
+- Optional services cover cutting per blank, edging per metre of full perimeter and one assembly set. No automatic conversion between custom units. Unselected services are excluded. Hardware and services use the stable piece, m or set code.
 - Prices use integer piastres. Convert tenths of a millimetre to metres with divisor 10000. Round each line half up once before summing. The application reads rates from the catalog inside the save transaction.
 - Schema 3 stores line items, snapshots, stock consumption and missing bindings in the existing JSON payload. Publication rechecks bindings. After a price change, review and save again. Published amounts stay fixed. Schema 1 and 2 previews have no historical cost estimate. Save a new draft revision to estimate using current prices.
 
 ### Verification
 
-A fixture with four blanks on one 4000 × 1500 mm sheet at EGP 250, 5.928 m of tape at EGP 1.25/m, and four cutting charges at EGP 3 yields EGP 269.41. Changing the charge to EGP 4 gives a new preview of EGP 273.41 while the prior publication stays at EGP 269.41. These values are test data.
+A fixture with four blanks on one 4000 × 1500 mm sheet at EGP 250, 16.648 m of tape at EGP 1.25/m, and four cutting charges at EGP 3 yields EGP 282.81. Changing the charge to EGP 4 gives a new preview of EGP 286.81 while the prior publication stays at EGP 282.81. These values are test data.
 
 Local checks passed for 23 backend cases, both Chromium languages and the direct and staged database upgrades. Cases include grain rotation, kerf boundaries, shared sheets, missing bindings, unit mismatch, inactive suppliers, half-piastre rounding, service repricing, history and rejection of stale publication. Verify an actual cutting layout and supplier terms before purchasing.
 
@@ -102,7 +102,7 @@ On /rules choose equal bays, shelves per bay and optional inset drawers. Preview
 
 - The clear width of each bay is (outer width − (bay count + 1) × side thickness) / bay count. Division must be exact at 0.1 mm. Dividers run between the horizontals. Their thickness equals the sides. Shelf and face thickness equals the top panel. Each shelf spans one bay. Equal opening heights above the drawer stack distribute any remaining tenths from the top.
 - Enter the face height, face gap, side height, box depth, wall thickness, applied bottom thickness and runner clearance per side. Faces are inset. The same gap applies at the sides, between faces and at the stack ends. The box fits behind the face. Full-depth sides flank two ends, and the base covers the outer box footprint. One slide set per drawer must be priced before quoting. This design excludes handles and individual hinge or runner clearance simulation.
-- Trim applies to all blanks. Front tape applies to dividers and shelves and all four face edges. Lighting runs repeat in each bay. Link stock for every new part type before generating workshop files. Pricing, diagrams, CSV and customer quantities derive from the saved configuration.
+- Trim applies to all blanks. Thickness compensation applies to dividers and shelves and all four face edges. Lighting runs repeat in each bay. Link stock for every new part type before generating workshop files. Pricing, diagrams, CSV and customer quantities derive from the saved configuration.
 - One bay and no shelves or drawers remain the default. Bays share one layout. Limits are 12 bays, 24 shelves and 12 drawers per bay, with at most 360 shelf and drawer parts in total. Verify spans, hardware clearances and construction against supplier specifications before fabrication.
 
 Schema 6 adds interior dimensions without changing the SQLite schema or recalculating existing revisions. Local verification passed 32 backend tests, both upgrade paths and two Chromium flows. A two-bay fixture with four shelves, two drawers and two overlay doors generated 23 blanks. Both quotation languages were inspected. Further work includes independent bay layouts, finish selection and physical clearance checks.
@@ -147,3 +147,9 @@ A conflict lists affected bays, allows correction and draft saving, and suppress
 Schema 9 preserves door settings, geometry, access results and left/right assignments. Hinged leaf blanks identify their bay. Sliding blanks span the front. Existing publications retain their prior payload. Customer PDFs include the new system type.
 
 Local checks passed 44 backend tests, two upgrade paths and two Chromium flows. Coverage includes asymmetric door layouts, paired-leaf sizing, hinge and sliding clearance boundaries, server-side publication denial, roller and track pricing, opening the stacked preview, cut counts, and one-page Arabic and English quotes.
+
+## Full perimeter tape in alpha.12
+
+Each cut part contributes 2 × (trimmed length + trimmed width) × quantity. Both dimensions come from the blank less two trim allowances. Include backs, doors, internal parts and drawer components. Exclude saw kerf, offcuts and waste. This changes costing without changing cutting dimensions.
+
+A positive edge thickness or either metre binding enables tape. Select the tape material in direct costs. Select edge banding labour only for a separate service charge. Both rows use the same length, rounded only when calculating each line amount. Zero thickness and neither binding retain the untaped option. Saved results without a perimeter marker retain their original lengths and prices until the draft is recalculated. Published revisions are immutable.

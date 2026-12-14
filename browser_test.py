@@ -214,6 +214,8 @@ class Interface(unittest.TestCase):
             editor.locator("[name=width]").fill("1000")
             click(loc("button[value=preview]"))
             expect(loc("#result")).to_contain_text("964.0 × 600.0")
+            loc("#tape-details summary").click()
+            expect(loc("#tape-details")).to_contain_text("5.1980 × 2 = 10.3960")
             click(loc("button[value=save]"))
             click(loc("button[value=publish]"))
             expect(loc("#cost-total")).to_have_text("362.00")

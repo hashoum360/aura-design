@@ -45,6 +45,23 @@ def tenths(value):
     return int(integer) * 10 + int(fraction or 0)
 
 
+def apply_tape(result, data):
+    """Measure the four trimmed substrate edges once per cut piece."""
+    trim = result["inputs"]["trim"]
+    enabled = bool(
+        result["inputs"]["edge"] or data.get("cost_tape") or data.get("cost_edging")
+    )
+    for panel in result["panels"]:
+        length = panel["blank_length"] - 2 * trim
+        width = panel["blank_depth"] - 2 * trim
+        panel["perimeter"] = 2 * (length + width)
+    result["tape_basis"] = "trimmed_perimeter"
+    result["tape"] = (
+        sum(p["perimeter"] * p["qty"] for p in result["panels"]) if enabled else 0
+    )
+    return result
+
+
 def evaluate(data):
     values = {k: tenths(data.get(k, "")) for k in FIELDS}
     w, h, d, s, t, e, a = values.values()
@@ -73,12 +90,16 @@ def evaluate(data):
 
     sides = panel(h if between else h - 2 * t, s, "H" if between else "H − 2T")
     rails = panel(w - 2 * s if between else w, t, "W − 2S" if between else "W")
-    return dict(
-        schema=1,
-        inputs=values,
-        joint=data["joint"],
-        panels=[sides, rails],
-        tape=2 * (sides["length"] + rails["length"]) if e else 0,
+    sides.update(part="side", qty=2)
+    rails.update(part="rail", qty=2)
+    return apply_tape(
+        dict(
+            schema=1,
+            inputs=values,
+            joint=data["joint"],
+            panels=[sides, rails],
+        ),
+        data,
     )
 
 
@@ -145,8 +166,6 @@ def extend(data, result, boards):
         return tenths(raw)
 
     panels = dict(zip(("side", "rail"), result["panels"]))
-    for key, panel in panels.items():
-        panel.update(part=key, qty=2)
 
     def extra(key, length, width, thickness, qty, formula):
         if min(length, width, thickness) <= 0 or thickness > 10000:
@@ -246,7 +265,7 @@ def extend(data, result, boards):
         totals=totals,
         panels=list(panels.values()),
     )
-    return result
+    return apply_tape(result, data)
 
 
 def install(app, connect, language):

@@ -372,7 +372,7 @@ class AuraDesignTests(unittest.TestCase):
         from rules import evaluate
 
         r = evaluate(self.fixture)
-        self.assertEqual(r["tape"], 59280)
+        self.assertEqual(r["tape"], 166480)
         self.assertEqual(r["panels"][1]["blank_length"], 9680)
         self.assertEqual(r["panels"][0]["blank_depth"], 6030)
         full = evaluate(dict(self.fixture, joint="full", rail="20.1", edge="0"))
@@ -517,10 +517,16 @@ class AuraDesignTests(unittest.TestCase):
         import json
         from rules import evaluate
 
+        legacy = evaluate(self.fixture)
+        legacy.pop("tape_basis")
+        legacy["tape"] = 59280
+        for p in legacy["panels"]:
+            for key in ("perimeter", "qty", "part"):
+                p.pop(key)
         with site.connect() as c:
             c.execute(
                 "INSERT INTO rule_sets(name_ar,name_en,draft,generation,author) VALUES('قديم','Old',?,1,'test')",
-                (json.dumps(evaluate(self.fixture)),),
+                (json.dumps(legacy),),
             )
         self.assertIn(b"964.0", self.client.get("/rules?draft=1").data)
         self.assertEqual(
@@ -530,6 +536,7 @@ class AuraDesignTests(unittest.TestCase):
             302,
         )
         self.assertIn(b"964.0", self.client.get("/rules?revision=1").data)
+        self.assertIn(b"5928.0 mm", self.client.get("/rules?revision=1").data)
 
     def test_stock_kerf_and_grain(self):
         from costing import pack
@@ -543,6 +550,26 @@ class AuraDesignTests(unittest.TestCase):
         board["grain"] = 0
         self.assertEqual(pack(board, [(500, 1000)], 0)[0], 1)
         self.assertEqual(pack(board, [(495, 500)] * 2, 10)[0], 1)
+
+    def test_perimeter_tape_and_labour(self):
+        from rules import extend, evaluate
+        from costing import estimate
+
+        for trim in ("0", "8.5"):
+            data = dict(
+                self.fixture, trim=trim, edge="0", cost_tape="1", cost_edging="2"
+            )
+            result = extend(data, evaluate(data), {})
+            self.assertEqual(result["tape"], 166560)
+            available = dict(
+                tape={"1": dict(price_minor=125)}, edging={"2": dict(price_minor=200)}
+            )
+            cost = estimate(result, data, available, 32)
+            self.assertEqual(
+                [(r["key"], r["qty"], r["amount"]) for r in cost["lines"]],
+                [("tape", "16.6560", 2082), ("edging", "16.6560", 3331)],
+            )
+            self.assertEqual(cost["total"], 5413)
 
     def test_full_cost_and_repricing(self):
         import json
@@ -578,8 +605,10 @@ class AuraDesignTests(unittest.TestCase):
                 "cost"
             ]
         self.assertEqual(cost["missing"], [])
-        self.assertEqual([line["amount"] for line in cost["lines"]], [25000, 741, 1200])
-        self.assertEqual(cost["total"], 26941)
+        self.assertEqual(
+            [line["amount"] for line in cost["lines"]], [25000, 2081, 1200]
+        )
+        self.assertEqual(cost["total"], 28281)
         publish = dict(action="publish", draft="1", generation="1")
         self.assertEqual(self.post("/rules", publish).status_code, 302)
         self.post(
@@ -588,8 +617,8 @@ class AuraDesignTests(unittest.TestCase):
         self.assertEqual(
             self.post("/rules", dict(publish, generation="2")).status_code, 409
         )
-        self.assertIn(b"269.41", self.client.get("/rules?revision=1").data)
-        self.assertIn(b"273.41", self.post("/rules", dict(data, action="preview")).data)
+        self.assertIn(b"282.81", self.client.get("/rules?revision=1").data)
+        self.assertIn(b"286.81", self.post("/rules", dict(data, action="preview")).data)
         self.assertEqual(self.count("service_price_history"), 2)
 
     def test_binding_rejection(self):
@@ -805,7 +834,7 @@ class AuraDesignTests(unittest.TestCase):
         self.assertEqual(sum(layout["openings"]) + layout["stack"] + 400, 19600)
         self.assertLessEqual(max(layout["openings"]) - min(layout["openings"]), 1)
         self.assertEqual(result["totals"], {"slides": 2, "lighting": 9060})
-        self.assertEqual(result["tape"], 123760)
+        self.assertEqual(result["tape"], 447180)
         parts = {p["part"]: p for p in result["panels"]}
         self.assertEqual(parts["shelf"]["qty"], 4)
         self.assertEqual(parts["box_end"]["length"], 4110)

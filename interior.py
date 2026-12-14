@@ -90,8 +90,6 @@ def build(result, opts, num, extra, panels, totals, data, tenths):
     if n > 1:
         extra("divider", clear, d, s, n - 1, "H − 2T")
         panels["divider"]["blank_depth"] -= e
-        if e:
-            result["tape"] += clear * (n - 1)
     if "lights" in opts:
         runs = [row["width"] - 2 * num("offset") for row in sections]
         if min(runs) <= 0:
@@ -150,8 +148,6 @@ def build(result, opts, num, extra, panels, totals, data, tenths):
         panel = grouped[signature]
         panel["qty"] += quantity
         panel["destinations"].extend([bay_number] * quantity)
-        if e:
-            result["tape"] += quantity * (edges[0] * width + edges[1] * length)
 
     for index, row in enumerate(sections, 1):
         bay = row["width"]

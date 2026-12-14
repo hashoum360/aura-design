@@ -1,6 +1,6 @@
 # Aura Design & Costing
 
-Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.11 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
+Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.12 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
 Supplier management belongs to AuraERP. Aura Design works independently without synchronizing supplier data. Existing local supplier records and links are preserved for compatibility. They are hidden and have no effect on pricing or item availability.
 
 
@@ -10,7 +10,7 @@ Supplier management belongs to AuraERP. Aura Design works independently without 
 
 The library searches both item names and the displayed unit locally. Combine category and status filters or clear them to see all records. Add and edit items in a dialog. Use the studio shortcuts to jump between dimensions, components, pricing and saved designs. The interface bundles Vazirmatn variable fonts from @fontsource-variable/vazirmatn 5.3.1 under the [OFL](static/Vazirmatn-LICENSE.txt).
 
-Screenshots use fictional records in Chromium. Desktop and 360px layouts were checked in Arabic and English. Physical phones and Safari remain unverified. No database changes in alpha.11.
+Screenshots use fictional records in Chromium. Desktop and 360px layouts were checked in Arabic and English. Physical phones and Safari remain unverified. No database changes in alpha.12.
 
 ## Start on Linux
 

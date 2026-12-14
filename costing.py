@@ -16,7 +16,7 @@ BINDINGS = {
     "tape": (("شريط الحواف", "Edge tape"), "materials", "m"),
     "cut": (("تقطيع لكل قطعة", "Cutting per blank"), "manufacturing_services", "piece"),
     "edging": (
-        ("تركيب الحواف لكل متر", "Edging per metre"),
+        ("أجرة لصق الشريط لكل متر", "Edge banding labour per metre"),
         "manufacturing_services",
         "m",
     ),
