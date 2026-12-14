@@ -47,10 +47,10 @@ def choices(c):
             else ""
         )
         for row in c.execute(
-            f"""SELECT x.id,x.name_ar,x.name_en,x.unit,x.price_minor,x.supplier_id
+            f"""SELECT x.id,x.name_ar,x.name_en,x.unit,x.price_minor
             FROM {table} x JOIN units_of_measure u ON u.code=x.unit AND u.active=1
-            {category} LEFT JOIN suppliers s ON s.id=x.supplier_id
-            WHERE x.active=1 AND (x.supplier_id IS NULL OR s.active=1)
+            {category}
+            WHERE x.active=1
             ORDER BY x.id"""
         ):
             groups[table, row["unit"]][str(row["id"])] = dict(row)

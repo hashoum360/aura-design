@@ -113,16 +113,14 @@ class AuraDesignTests(unittest.TestCase):
             "name_en": "Supplier",
             "phone": "123",
         }
-        self.assertEqual(self.post("/operations", data=supplier).status_code, 302)
-        with site.connect() as conn:
-            sid = conn.execute("SELECT id FROM suppliers").fetchone()[0]
+        self.assertEqual(self.post("/operations", data=supplier).status_code, 200)
+        self.assertEqual(self.count("suppliers"), 0)
         service = {
             "kind": "service",
             "name_ar": "تقطيع",
             "name_en": "Cutting",
             "unit": "sheet",
             "price": "150",
-            "supplier_id": str(sid),
         }
         self.assertEqual(self.post("/operations", data=service).status_code, 302)
         self.assertEqual(self.count("manufacturing_services"), 1)
@@ -264,6 +262,49 @@ class AuraDesignTests(unittest.TestCase):
                 with self.assertRaises(sqlite3.IntegrityError):
                     c.execute(sql)
             self.assertFalse(c.execute("PRAGMA foreign_key_check").fetchall())
+
+    def test_legacy_supplier_is_private_and_links_survive_price_edits(self):
+        with site.connect() as c:
+            c.execute(
+                "INSERT INTO suppliers(name_ar,name_en,phone) VALUES('قديم','LegacyVendor','99887766')"
+            )
+        for url, table in [
+            ("/", "materials"),
+            ("/operations", "manufacturing_services"),
+        ]:
+            data = dict(
+                kind="service",
+                name_ar="خدمة",
+                name_en="Job",
+                unit="piece",
+                category="hardware",
+                price="4",
+            )
+            self.assertEqual(
+                self.post(url, dict(data, supplier_id="1")).status_code, 200
+            )
+            self.assertEqual(self.count(table), 0)
+            self.assertEqual(self.post(url, data).status_code, 302)
+            with site.connect() as c:
+                c.execute(f"UPDATE {table} SET supplier_id=1")
+            self.assertEqual(
+                self.post(url, dict(data, id=1, price="5")).status_code, 302
+            )
+            with site.connect() as c:
+                self.assertEqual(
+                    tuple(
+                        c.execute(
+                            f"SELECT supplier_id,price_minor FROM {table}"
+                        ).fetchone()
+                    ),
+                    (1, 500),
+                )
+            page = self.client.get(url + "?kind=supplier&edit=1").data
+            for marker in (b"LegacyVendor", b"99887766", b"supplier_id"):
+                self.assertNotIn(marker, page)
+        self.post("/operations", dict(kind="supplier", id=1, toggle=1))
+        with site.connect() as c:
+            self.assertEqual(c.execute("SELECT active FROM suppliers").fetchone()[0], 1)
 
     def test_backup_restore(self):
         data = dict(
@@ -553,18 +594,24 @@ class AuraDesignTests(unittest.TestCase):
 
     def test_binding_rejection(self):
         names = dict(name_ar="اختبار", name_en="Test")
-        self.post("/operations", dict(names, kind="supplier"))
+        with site.connect() as c:
+            c.execute(
+                "INSERT INTO suppliers(name_ar,name_en,active) VALUES(?,?,0)",
+                ("قديم", "Legacy"),
+            )
         self.post(
             "/",
-            dict(names, category="hardware", unit="piece", price="10", supplier_id="1"),
+            dict(names, category="hardware", unit="piece", price="10"),
         )
+        with site.connect() as c:
+            c.execute("UPDATE materials SET supplier_id=1 WHERE id=1")
         for binding in [dict(cost_hinges="1"), dict(cost_tape="1"), dict(cost_cut="1")]:
             self.assertEqual(
                 self.post("/rules", dict(self.fixture, **binding)).status_code, 200
             )
         data = dict(self.fixture, corners="2", cost_brackets="1")
         self.assertIn(b"80.00", self.post("/rules", dict(data, action="preview")).data)
-        self.post("/operations", dict(kind="supplier", id="1", toggle="1"))
+        self.post("/toggle/1", {})
         self.assertEqual(self.post("/rules", data).status_code, 200)
         self.assertEqual(self.count("rule_sets"), 0)
 

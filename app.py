@@ -175,14 +175,7 @@ def index():
                         ).fetchone()
                     ):
                         raise ValueError()
-                supplier = request.form.get("supplier_id") or None
-                if (
-                    supplier
-                    and not (old and str(old["supplier_id"]) == supplier)
-                    and not c.execute(
-                        "SELECT 1 FROM suppliers WHERE id=? AND active=1", (supplier,)
-                    ).fetchone()
-                ):
+                if request.form.get("supplier_id"):
                     raise ValueError()
                 if cat == "board" and not all(dims):
                     raise ValueError()
@@ -210,9 +203,6 @@ def index():
                         "INSERT INTO price_history(material_id,price_minor) VALUES(?,?)",
                         (mid, p),
                     )
-                c.execute(
-                    "UPDATE materials SET supplier_id=? WHERE id=?", (supplier, mid)
-                )
                 return redirect(url_for("index", lang=lang))
             except (ValueError, InvalidOperation, KeyError, sqlite3.IntegrityError):
                 c.rollback()
@@ -231,12 +221,9 @@ def index():
             "SELECT * FROM price_history WHERE material_id=? ORDER BY id DESC",
             (request.args.get("history"),),
         ).fetchall()
-    with connect() as c:
-        suppliers = c.execute("SELECT * FROM suppliers ORDER BY id").fetchall()
     r = make_response(
         render_template(
             "page.html",
-            suppliers=suppliers,
             ar=ar,
             lang=lang,
             units=units,
@@ -312,9 +299,9 @@ def operations():
         if request.method == "POST":
             try:
                 kind = request.form["kind"]
-                table = {"supplier": "suppliers", "service": "manufacturing_services"}[
-                    kind
-                ]
+                if kind != "service" or request.form.get("supplier_id"):
+                    raise ValueError()
+                table = "manufacturing_services"
                 mid = request.form.get("id") or None
                 c.execute("BEGIN IMMEDIATE")
                 old = c.execute(f"SELECT * FROM {table} WHERE id=?", (mid,)).fetchone()
@@ -324,44 +311,18 @@ def operations():
                     c.execute(f"UPDATE {table} SET active=1-active WHERE id=?", (mid,))
                 else:
                     a, e = names()
-                    if kind == "supplier":
-                        vals = (
-                            a,
-                            e,
-                            request.form.get("phone", "")[:100],
-                            request.form.get("notes", "")[:2000],
-                        )
-                        fields = "name_ar,name_en,phone,notes"
-                    else:
-                        u = request.form["unit"]
-                        p = money(request.form["price"])
-                        supplier = request.form.get("supplier_id") or None
-                        if (
-                            not (old and old["unit"] == u)
-                            and not c.execute(
-                                "SELECT 1 FROM units_of_measure WHERE code=? AND active=1",
-                                (u,),
-                            ).fetchone()
-                        ):
-                            raise ValueError()
-                        if (
-                            supplier
-                            and not (old and str(old["supplier_id"]) == supplier)
-                            and not c.execute(
-                                "SELECT 1 FROM suppliers WHERE id=? AND active=1",
-                                (supplier,),
-                            ).fetchone()
-                        ):
-                            raise ValueError()
-                        vals = (a, e, u, p, supplier)
-                        fields = "name_ar,name_en,unit,price_minor,supplier_id"
-                    old = (
-                        c.execute(
-                            f"SELECT * FROM {table} WHERE id=?", (mid,)
+                    u = request.form["unit"]
+                    p = money(request.form["price"])
+                    if (
+                        not (old and old["unit"] == u)
+                        and not c.execute(
+                            "SELECT 1 FROM units_of_measure WHERE code=? AND active=1",
+                            (u,),
                         ).fetchone()
-                        if mid
-                        else None
-                    )
+                    ):
+                        raise ValueError()
+                    vals = (a, e, u, p)
+                    fields = "name_ar,name_en,unit,price_minor"
                     if mid and not old:
                         raise ValueError()
                     if mid:
@@ -378,7 +339,7 @@ def operations():
                             + ")",
                             vals,
                         ).lastrowid
-                    if kind == "service" and (not old or old["price_minor"] != p):
+                    if not old or old["price_minor"] != p:
                         c.execute(
                             "INSERT INTO service_price_history(service_id,price_minor) VALUES(?,?)",
                             (mid, p),
@@ -387,11 +348,10 @@ def operations():
             except (ValueError, KeyError, InvalidOperation, sqlite3.IntegrityError):
                 c.rollback()
                 error = "راجع البيانات" if ar else "Check input values"
-        suppliers = c.execute("SELECT * FROM suppliers").fetchall()
         services = c.execute("SELECT * FROM manufacturing_services").fetchall()
         units = c.execute("SELECT * FROM units_of_measure").fetchall()
         kind = request.args.get("kind")
-        table = {"supplier": "suppliers", "service": "manufacturing_services"}.get(kind)
+        table = "manufacturing_services" if kind == "service" else None
         edit = (
             c.execute(
                 f"SELECT * FROM {table} WHERE id=?", (request.args.get("edit"),)
@@ -407,7 +367,6 @@ def operations():
         "ops.html",
         ar=ar,
         lang=lang,
-        suppliers=suppliers,
         services=services,
         units=units,
         kind=kind,
@@ -415,7 +374,6 @@ def operations():
         error=error,
         history=history,
         ul={u["code"]: u["name_ar" if ar else "name_en"] for u in units},
-        sl={v["id"]: v["name_ar" if ar else "name_en"] for v in suppliers},
     )
 
 

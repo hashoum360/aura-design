@@ -82,25 +82,20 @@ class Interface(unittest.TestCase):
                 "lang", "ar" if lang == "en" else "en"
             )
             click(loc(".language"))
-            supplier = loc("section").nth(0)
-            service = loc("section").nth(1)
-            for section, n in [(supplier, "Vendor"), (service, "Cut")]:
-                f = section.locator("form").first
-                click(f.locator("a"))
-                names(f, n)
-                if n == "Vendor":
-                    f.locator("[name=phone]").fill("123")
-                    f.locator("[name=notes]").fill("note")
-                else:
-                    f.locator("[name=unit]").select_option("piece")
-                    f.locator("[name=supplier_id]").select_option("1")
-                    f.locator("[name=price]").fill("14")
-                click(f.locator("button"))
-                expect(section.locator("tr")).to_contain_text(n)
-                click(section.locator('a[href*="edit="]'))
-                names(f, n + "2")
-                click(f.locator("button"))
-                expect(section.locator("tr")).to_contain_text(n + "2")
+            expect(loc("#supplier,[name=supplier_id],[name=phone]")).to_have_count(0)
+            service = loc("#service")
+            n = "Cut"
+            f = service.locator("form").first
+            click(f.locator("a"))
+            names(f, n)
+            f.locator("[name=unit]").select_option("piece")
+            f.locator("[name=price]").fill("14")
+            click(f.locator("button"))
+            expect(service.locator("tr")).to_contain_text(n)
+            click(service.locator('a[href*="edit="]'))
+            names(f, n + "2")
+            click(f.locator("button"))
+            expect(service.locator("tr")).to_contain_text(n + "2")
             click(home)
             f = loc("#item-dialog form")
             p.set_viewport_size({"width": 390, "height": 844})
@@ -117,7 +112,7 @@ class Interface(unittest.TestCase):
             loc("#add-item").click()
             names(f, "Oak")
             f.locator("[name=price]").fill("15.25")
-            f.locator("[name=supplier_id]").select_option("1")
+            expect(f.locator("[name=supplier_id]")).to_have_count(0)
             f.locator("[name=grain]").check()
             for field in ["length_mm", "width_mm", "thickness_mm"]:
                 f.locator("[name=" + field + "]").fill("18")
@@ -157,24 +152,17 @@ class Interface(unittest.TestCase):
                         click(row.locator("button").last)
                 expect(loc("table")).to_contain_text("Renamed" + k)
             click(ops)
-            click(supplier.locator("tr button"))
-            expect(service.locator("[name=supplier_id] option")).to_have_count(1)
             click(service.locator('a[href*="edit="]'))
-            expect(service.locator("[name=supplier_id]")).to_have_value("1")
             service.locator("[name=price]").fill("16")
             click(service.locator("form button").first)
-            expect(service.locator("tr")).to_contain_text("Vendor2")
             click(service.locator('a[href*="history="]'))
             for value in ["14.00", "16.00"]:
                 expect(loc("section").last).to_contain_text(value)
             for _ in range(2):
                 click(service.locator("tr button"))
             click(home)
-            expect(f.locator("[name=supplier_id] option")).to_have_count(1)
             click(loc('table a[href*="edit="]'))
-            for k, v in dict(
-                codes, supplier_id="1", price="15.25", length_mm="18"
-            ).items():
+            for k, v in dict(codes, price="15.25", length_mm="18").items():
                 expect(f.locator("[name=" + k + "]")).to_have_value(v)
             f.locator("[name=price]").fill("22")
             click(f.locator("button").last)
@@ -183,9 +171,6 @@ class Interface(unittest.TestCase):
                 expect(loc("section").last).to_contain_text(value)
             for _ in range(2):
                 click(loc("table button"))
-            click(ops)
-            click(supplier.locator("tr button"))
-            click(home)
             loc("#add-item").click()
             names(f, "Birch")
             f.locator("[name=category]").select_option("board")

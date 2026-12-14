@@ -5,7 +5,7 @@
 <header class="mast"><div class="wrap">
 {{brand()}}
 <nav aria-label="{{'القائمة الرئيسية' if ar else 'Main navigation'}}">
-{% for route,path,symbol,a,e in [('index','/','library','مكتبة الخامات','Materials'),('operations','/operations','people','الموردون والخدمات','Suppliers & services'),('rules_page','/rules','design','استوديو التصميم','Design studio')] %}
+{% for route,path,symbol,a,e in [('index','/','library','مكتبة الخامات','Materials'),('operations','/operations','unit','خدمات التصنيع','Manufacturing services'),('rules_page','/rules','design','استوديو التصميم','Design studio')] %}
 <a href="{{path}}?lang={{lang}}" {% if route==request.endpoint %}aria-current="page"{% endif %}>{{icon(symbol)}}{{a if ar else e}}</a>
 {% endfor %}
 </nav>

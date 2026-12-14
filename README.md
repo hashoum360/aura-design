@@ -1,6 +1,8 @@
 # Aura Design & Costing
 
-Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.10 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
+Arabic and English furniture catalogs for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.11 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
+Supplier management belongs to AuraERP. Aura Design works independently without synchronizing supplier data. Existing local supplier records and links are preserved for compatibility. They are hidden and have no effect on pricing or item availability.
+
 
 ## Workspace preview
 
@@ -8,7 +10,7 @@ Arabic and English furniture catalogs for local use. Aura Design uses its own SQ
 
 The library searches both item names and the displayed unit locally. Combine category and status filters or clear them to see all records. Add and edit items in a dialog. Use the studio shortcuts to jump between dimensions, components, pricing and saved designs. The interface bundles Vazirmatn variable fonts from @fontsource-variable/vazirmatn 5.3.1 under the [OFL](static/Vazirmatn-LICENSE.txt).
 
-Screenshots use fictional records in Chromium. Desktop and 360px layouts were checked in Arabic and English. Physical phones and Safari remain unverified. No database changes in alpha.10.
+Screenshots use fictional records in Chromium. Desktop and 360px layouts were checked in Arabic and English. Physical phones and Safari remain unverified. No database changes in alpha.11.
 
 ## Start on Linux
 
@@ -34,7 +36,7 @@ Use the local user command with a username and role to create an account or repl
 | Role | Allowed actions |
 | --- | --- |
 | viewer | Read catalogs, contacts and price histories |
-| editor | Viewer access plus create, edit and toggle materials, suppliers and services, and add units and categories |
+| editor | Viewer access plus create, edit and toggle materials and manufacturing services, and add units and categories |
 | admin | Editor access plus rename and toggle units and categories |
 
 Account provisioning and database maintenance require operating system access. Login rotates the CSRF token and revokes prior logins for that account. Signed cookies are HttpOnly and SameSite Strict with a 30-minute sliding lifetime. A random key is generated per process unless AURA_SECRET_KEY is set to a private high-entropy value. Restart invalidates default sessions. AURA_HTTPS=1 sets Secure for HTTPS only. Plain HTTP is for loopback development.
