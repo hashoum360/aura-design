@@ -1,3 +1,4 @@
+import io
 import importlib
 import sqlite3
 import tempfile
@@ -740,6 +741,78 @@ class AuraDesignTests(unittest.TestCase):
             self.assertEqual(self.client.get(path).status_code, 409)
             self.assertEqual(self.client.get("/revisions/2/" + kind).status_code, 404)
 
+    def test_product_photo_snapshot(self):
+        import base64, io, json
+        from PIL import Image
+
+        def draft():
+            with site.connect() as c:
+                return json.loads(
+                    c.execute("SELECT draft FROM rule_sets").fetchone()[0]
+                )
+
+        img = Image.new("RGB", (2100, 1050), "navy")
+        exif = Image.Exif()
+        exif[274] = 6
+        exif[270] = "PRIVATE LOCATION"
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", exif=exif)
+        buf.seek(0)
+        self.assertEqual(
+            self.post(
+                "/rules", dict(self.fixture, quote_photo=(buf, "camera.JPEG"))
+            ).status_code,
+            302,
+        )
+        original = draft()["photo"]
+        raw = base64.b64decode(original)
+        self.assertNotIn(b"PRIVATE LOCATION", raw)
+        with Image.open(io.BytesIO(raw)) as image:
+            self.assertEqual(image.size, (800, 1600))
+            self.assertFalse(image.getexif())
+        self.post("/rules", dict(action="publish", draft="1", generation="1"))
+        data = dict(self.fixture, draft="1", generation="2")
+        self.assertEqual(self.post("/rules", data).status_code, 302)
+        self.assertEqual(draft()["photo"], original)
+        with open("docs/login.jpg", "rb") as f:
+            self.assertEqual(
+                self.post(
+                    "/rules", dict(data, generation="3", quote_photo=(f, "product.jpg"))
+                ).status_code,
+                302,
+            )
+        self.assertNotEqual(original, draft()["photo"])
+        self.assertEqual(
+            self.post(
+                "/rules", dict(data, generation="4", remove_photo="1")
+            ).status_code,
+            302,
+        )
+        self.assertNotIn("photo", draft())
+        with site.connect() as c:
+            self.assertEqual(
+                json.loads(
+                    c.execute("SELECT payload FROM rule_revisions").fetchone()[0]
+                )["photo"],
+                original,
+            )
+
+    def test_reject_invalid_product_photos(self):
+        import io
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", (10, 10)).save(buf, "PNG")
+        for raw in [b"not an image", buf.getvalue(), b"x" * (8 * 1024**2 + 1)]:
+            r = self.post(
+                "/rules", dict(self.fixture, quote_photo=(io.BytesIO(raw), "fake.jpg"))
+            )
+            self.assertIn(b'role="alert"', r.data)
+        self.post(
+            "/rules", dict(self.fixture, photo_preview="bogus", photo_signature="wrong")
+        )
+        self.assertEqual(self.count("rule_sets"), 0)
+
     def test_published_exports(self):
         import csv, subprocess
 
@@ -766,6 +839,7 @@ class AuraDesignTests(unittest.TestCase):
             rate="50",
             expenses="10.14",
             vat="14",
+            quote_photo=(io.BytesIO(Path("docs/login.jpg").read_bytes()), "photo.jpg"),
             quote_customer="Sample Client",
             quote_phone="0123456789",
         )
@@ -776,6 +850,7 @@ class AuraDesignTests(unittest.TestCase):
             base = "/revisions/1/"
             response = self.client.get(base + "quote.pdf?lang=" + lang)
             self.assertEqual(response.mimetype, "application/pdf")
+            self.assertIn(b"/Subtype /Image", response.data)
             self.assertIn("no-store", response.headers["Cache-Control"])
             output = subprocess.run(
                 ["pdftotext", "-", "-"],
@@ -793,6 +868,7 @@ class AuraDesignTests(unittest.TestCase):
                 self.assertEqual(site.app.test_client().get(path).status_code, 302)
                 pdf = self.client.get(path)
                 self.assertEqual(pdf.mimetype, "application/pdf")
+                self.assertNotIn(b"/Subtype /Image", pdf.data)
                 txt = subprocess.run(
                     ["pdftotext", "-", "-"],
                     input=pdf.data,

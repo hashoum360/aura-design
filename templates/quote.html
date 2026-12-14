@@ -23,5 +23,10 @@
 </table>
 <section>{{'الإجمالي قبل الضريبة' if ar else 'Total before tax'}} <strong dir="ltr">EGP {{price}}</strong>{% if tax %}<p>{{"الضريبة" if ar else "Tax"}} {{vat}}% · EGP {{tax}}</p>{{"الإجمالي شامل الضريبة" if ar else "Total including tax"}} <strong dir="ltr">EGP {{gross}}</strong>{% endif %}</section>
 <footer>{{"توقيع العميل بالموافقة" if ar else "Approved by customer"}} ___________________ &nbsp; {{"التاريخ" if ar else "Date"}} __________</footer>
+{% if photo %}
+<div class="newpage"><h2>{{"صورة المنتج" if ar else "Product photo"}} · Q-{{number}}</h2>
+<p>{{"صورة مرجعية. يُرجى اعتماد المقاسات والمواصفات المكتوبة." if ar else "Reference image. Refer to the stated dimensions and specifications."}}</p>
+<div style="text-align:center;margin-top:7mm"><img alt="Product" style="width:176mm;height:204mm;object-fit:contain" src="data:image/jpeg;base64,{{photo}}"></div></div>
+{% endif %}
 {% include "drawings.html" %}
 </html>

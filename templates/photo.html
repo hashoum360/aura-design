@@ -1,0 +1,14 @@
+<div class="product-photo">
+<div>
+<label for="quote-photo">{{'صورة المنتج للعميل' if ar else 'Product photo for customer'}}</label>
+<p id="photo-help">{{'اختيارية · صورة JPEG واحدة حتى 8 ميجابايت و25 مليون بكسل. تظهر في صفحة منفصلة بعرض السعر فقط. احفظ المسودة قبل النشر.' if ar else 'Optional · One JPEG up to 8 MiB and 25 megapixels. Printed on its own page in the quotation only. Save the draft before publishing.'}}</p>
+<input id="quote-photo" type="file" name="quote_photo" accept="image/jpeg,.jpg,.jpeg" aria-describedby="photo-help">
+{% if photo_signature %}
+<input type="hidden" name="photo_preview" value="{{photo}}">
+<input type="hidden" name="photo_signature" value="{{photo_signature}}">
+{% endif %}
+<label id="remove-label" {% if not photo and not removed %}hidden{% endif %}><input type="checkbox" name="remove_photo" value="1" {% if removed %}checked{% endif %}>{{'حذف الصورة عند الحفظ' if ar else 'Remove photo on save'}}</label>
+<p id="photo-message" aria-live="polite"></p>
+</div>
+<img id="photo-preview" alt="{{'معاينة صورة المنتج' if ar else 'Product photo preview'}}" {% if photo %}src="data:image/jpeg;base64,{{photo}}"{% else %}hidden{% endif %}>
+</div>

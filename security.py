@@ -39,6 +39,13 @@ def install(app, connect, language):
 
     @app.before_request
     def protect():
+        if (
+            request.endpoint == "rules_page"
+            and request.mimetype == "multipart/form-data"
+            and session.get("token")
+        ):
+            request.max_content_length = 10 * 1024**2
+            request.max_form_memory_size = 2 * 1024**2
         if "csrf" not in session:
             session["csrf"] = secrets.token_hex(32)
         if request.method == "POST" and not secrets.compare_digest(
@@ -72,7 +79,7 @@ def install(app, connect, language):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; "
+            "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; "
             "base-uri 'none'; form-action 'self'"
         )
         return response
