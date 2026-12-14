@@ -11,7 +11,7 @@
 </nav>
 <div class="userbar">
 {% set alternate='en' if ar else 'ar' %}
-<a class="language" href="{{'/' if request.endpoint=='index' else ''}}?lang={{alternate}}{% if draft_id %}&draft={{draft_id}}{% elif revision %}&revision={{revision.id}}{% elif request.args.get('edit') %}&edit={{request.args.edit}}{% if request.args.kind %}&kind={{request.args.kind}}{% endif %}{% elif request.args.get('history') %}&history={{request.args.history}}{% endif %}">{{icon('globe')}}{{'English' if ar else 'العربية'}}</a>
+<a class="language" href="{{'/' if request.endpoint=='index' else ''}}?lang={{alternate}}{% if copying and request.args.get("copy") %}&copy=1&{{"revision" if request.args.get("revision") else "draft"}}={{request.args.get("revision") or request.args.get("draft")}}{% elif draft_id %}&draft={{draft_id}}{% elif revision %}&revision={{revision.id}}{% elif request.args.get('edit') %}&edit={{request.args.edit}}{% if request.args.kind %}&kind={{request.args.kind}}{% endif %}{% elif request.args.get('history') %}&history={{request.args.history}}{% endif %}">{{icon('globe')}}{{'English' if ar else 'العربية'}}</a>
 <span class="avatar" title="{{g.user.username}}">{{g.user.username[:1]|upper}}</span>
 <form method="post" action="/logout">
 <input type="hidden" name="csrf" value="{{session.csrf}}">

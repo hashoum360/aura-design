@@ -1,0 +1,22 @@
+<section id="designs">
+<h2>{{'التصاميم المحفوظة' if ar else 'Saved designs'}}</h2>
+<label>{{'البحث في التصاميم' if ar else 'Search designs'}}
+<input id="design-search" type="search" placeholder="{{('المنتج أو العميل أو التاريخ أو الكود' if ar else 'Product, customer, date or code') if writer else ('اسم المنتج' if ar else 'Product name')}}"></label>
+{% for group,rows,title in [('draft',drafts,('المسودات','Drafts')),('revision',history,('النسخ المنشورة','Published revisions'))] if writer or group=='revision' %}
+<h3>{{title[i]}}</h3>
+{% for row in rows %}
+{% set ident=row.id if group=='draft' else row.set_id %}
+{% set day=(row.updated if group=='draft' else row.created)[:10] %}
+<div class="design-row" data-index="{{row.name_ar}} {{row.name_en}}" data-kind="{{group}}" data-id="{{row.id}}">
+<a href="?lang={{lang}}&{{group}}={{row.id}}">
+{% if writer %}
+<bdi>{{row.code or (row['name_'+lang] ~ ' — ' ~ (row.customer or ('بدون عميل' if ar else 'Unassigned')) ~ ' — ' ~ day ~ ' — D' ~ ('%04d'|format(ident)))}}</bdi>
+{% else %}{{row['name_'+lang]}}{% endif %}
+{% if group=='revision' %} · #{{row.revision}}{% endif %}
+</a>
+{% if writer %}<a class="copy-design" href="?lang={{lang}}&{{group}}={{row.id}}&copy=1#frame">{{'نسخ لعميل جديد' if ar else 'Copy for new customer'}}</a>{% endif %}
+</div>
+{% else %}<p>{{'لا توجد تصاميم بعد' if ar else 'No designs yet'}}</p>{% endfor %}
+{% endfor %}
+<p id="no-design" role="status" hidden>{{'لا توجد تصاميم مطابقة' if ar else 'No matching designs'}}</p>
+</section>

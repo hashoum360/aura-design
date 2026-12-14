@@ -226,11 +226,11 @@ class Interface(unittest.TestCase):
                 expect(loc("#result")).to_contain_text(value)
             for k, v in dict(hinges="6", brackets="8", lighting="1888.0").items():
                 expect(loc("#" + k + " b")).to_have_text(v)
-            click(loc('a[href$="draft=1"]'))
+            click(loc('#designs a[href$="draft=1"]'))
             editor.locator("select[name=joint]").select_option("full")
             click(loc("button[value=save]"))
             expect(loc("#result")).to_contain_text("1000.0 × 600.0")
-            click(loc('a[href$="revision=1"]'))
+            click(loc('#designs a[href$="revision=1"]'))
             expect(loc("#result")).to_contain_text("964.0 × 600.0")
             expect(loc("#quote")).to_have_count(0)
             expect(loc("#workshop")).to_have_count(0)
@@ -291,7 +291,40 @@ class Interface(unittest.TestCase):
             expect(loc("svg text")).to_have_text(["1", "2", "3", "4"])
             expect(loc("article tr")).to_have_count(5)
             click(loc("nav a").first)
-            click(loc('a[href$="draft=2"]'))
+            search = loc("#design-search")
+            search.fill("Sample Client D٠٠٠٢")
+            expect(loc(".design-row:visible")).to_have_count(2)
+            search.fill("missing-client")
+            expect(loc("#no-design")).to_be_visible()
+            search.fill("")
+            click(loc("#copy-current"))
+            expect(loc("#copy-notice")).to_be_visible()
+            for key in (
+                "draft",
+                "generation",
+                "quote_customer",
+                "quote_phone",
+                "rate",
+                "vat",
+                "transport",
+                "expenses",
+                "name_ar",
+                "name_en",
+            ):
+                expect(editor.locator("[name=" + key + "]")).to_have_value("")
+            expect(loc("#photo-preview")).to_be_hidden()
+            expect(editor.locator("[name=side_id]")).to_have_value("2")
+            editor.locator("[name=name_ar]").fill("دولاب جديد")
+            editor.locator("[name=quote_customer]").fill("سارة")
+            editor.locator("[name=height]").fill("1100")
+            click(loc("button[value=preview]"))
+            click(loc("button[value=save]"))
+            expect(loc("#design-code")).to_contain_text("سارة")
+            expect(loc("#design-code")).to_contain_text("D0003")
+            click(loc('.design-row[data-kind=draft][data-id="2"] .copy-design'))
+            expect(editor.locator("[name=height]")).to_have_value("1000.0")
+            expect(editor.locator("[name=quote_customer]")).to_have_value("")
+            click(loc('#designs a[href$="draft=2"]'))
             for k, v in dict(
                 bays=2,
                 shelves=2,
@@ -343,7 +376,7 @@ class Interface(unittest.TestCase):
             click(loc("#workshop"))
             expect(loc("svg .blank")).to_have_count(23)
             click(loc("nav a").first)
-            click(loc('a[href$="draft=2"]'))
+            click(loc('#designs a[href$="draft=2"]'))
             for k, v in dict(
                 bay_1_drawers=0,
                 bay_1_shelves=0,
@@ -375,7 +408,7 @@ class Interface(unittest.TestCase):
             click(loc("#workshop"))
             expect(loc("svg .blank")).to_have_count(21)
             click(loc("nav a").first)
-            click(loc('a[href$="draft=2"]'))
+            click(loc('#designs a[href$="draft=2"]'))
             loc("#front").click()
 
             def drag(selector, dx, dy):
@@ -411,7 +444,7 @@ class Interface(unittest.TestCase):
             click(loc("#workshop"))
             expect(loc("svg .blank")).to_have_count(21)
             click(loc("nav a").first)
-            click(loc('a[href$="draft=2"]'))
+            click(loc('#designs a[href$="draft=2"]'))
             editor.locator("[name=front_mode]").select_option("hinged")
             for k, v in dict(bay_1_door="left", bay_2_door="right").items():
                 editor.locator("[name=" + k + "]").select_option(v)
@@ -427,7 +460,7 @@ class Interface(unittest.TestCase):
             click(loc("button[value=publish]"))
             loc("#doors-visible").check()
             expect(loc("#cabinet .door")).to_have_count(2)
-            click(loc('a[href$="draft=2"]'))
+            click(loc('#designs a[href$="draft=2"]'))
             editor.locator("[name=front_mode]").select_option("sliding")
             for k, v in dict(overlap=30, track_deduction=40, track_gap=6).items():
                 editor.locator("[name=" + k + "]").fill(str(v))

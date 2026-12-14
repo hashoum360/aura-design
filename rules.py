@@ -1,6 +1,8 @@
 """Rectangular carcass calculator. All persisted dimensions are tenths of a mm."""
 
 import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import costing
 import documents
 import photos
@@ -269,6 +271,70 @@ def extend(data, result, boards):
     return apply_tape(result, data)
 
 
+class InvalidProductName(ValueError):
+    pass
+
+
+def save_design(c, result, form, draft_id, lang, author):
+    names = [form.get("name_" + key, "").strip() for key in ("ar", "en")]
+    if not any(names) or any(len(name) > 120 for name in names):
+        raise InvalidProductName
+    ar, en = names
+    ar, en = ar or en, en or ar
+    if draft_id:
+        row = c.execute(
+            "SELECT id,updated,json_extract(draft,'$.code_date') AS day,json_extract(draft,'$.code_lang') AS language FROM rule_sets WHERE id=? AND generation=?",
+            (draft_id, form.get("generation")),
+        ).fetchone()
+        if not row:
+            abort(409)
+        day = row["day"] or row["updated"][:10]
+        lang = row["language"] or lang
+        ident = row["id"]
+    else:
+        day = datetime.now(ZoneInfo("Africa/Cairo")).date().isoformat()
+        ident = c.execute(
+            "INSERT INTO rule_sets(name_ar,name_en,draft,author,generation) VALUES(?,?,'{}',?,0)",
+            (ar, en, author),
+        ).lastrowid
+    customer = result["public"]["quote_customer"] or (
+        "بدون عميل" if lang == "ar" else "Unassigned"
+    )
+    product = ar if lang == "ar" else en
+    result.update(
+        code_date=day,
+        code_lang=lang,
+        design_code=f"{product} — {customer} — {day} — D{ident:04d}",
+    )
+    c.execute(
+        """UPDATE rule_sets SET name_ar=?,name_en=?,draft=?,author=?,
+                 generation=generation+1,updated=CURRENT_TIMESTAMP WHERE id=?""",
+        (ar, en, json.dumps(result), author, ident),
+    )
+    return ident
+
+
+def copy_values(values):
+    # Reuse geometry and catalog bindings, never the previous customer's terms.
+    for field in (
+        "draft",
+        "generation",
+        "name_ar",
+        "name_en",
+        "quote_customer",
+        "quote_phone",
+        "quote_spec",
+        "quote_payment",
+        "quote_delivery",
+        "transport",
+        "expenses",
+        "rate",
+        "method",
+        "vat",
+    ):
+        values.pop(field, None)
+
+
 def install(app, connect, language):
     documents.install(app, connect, language, PARTS)
 
@@ -280,6 +346,18 @@ def install(app, connect, language):
         writer = g.user["role"] != "viewer"
         form = request.form
         draft_id = request.values.get("draft", "")
+        copying = request.args.get("copy") == "1" or form.get("copying") == "1"
+        if copying:
+            if not writer:
+                abort(403)
+            if request.method == "POST" and (
+                draft_id or form.get("action") == "publish"
+            ):
+                abort(400)
+            if request.method == "GET" and not (
+                draft_id or request.args.get("revision")
+            ):
+                abort(400)
         result = error = revision = None
         photo = ""
         removed = bool(form.get("remove_photo"))
@@ -352,27 +430,19 @@ def install(app, connect, language):
                     if photo:
                         result["photo"] = photo
                     if action == "save":
-                        names = [
-                            form.get("name_" + l, "").strip() for l in ["ar", "en"]
-                        ]
-                        if any(not 1 <= len(n) <= 120 for n in names):
-                            raise ValueError
-                        args = (*names, json.dumps(result), g.user["username"])
-                        if draft_id:
-                            if not c.execute(
-                                """UPDATE rule_sets SET name_ar=?,name_en=?,draft=?,author=?,
-                                generation=generation+1,updated=CURRENT_TIMESTAMP WHERE id=? AND generation=?""",
-                                (*args, draft_id, form.get("generation")),
-                            ).rowcount:
-                                abort(409)
-                        else:
-                            draft_id = c.execute(
-                                "INSERT INTO rule_sets(name_ar,name_en,draft,author,generation) VALUES(?,?,?,?,1)",
-                                args,
-                            ).lastrowid
+                        draft_id = save_design(
+                            c, result, form, draft_id, lang, g.user["username"]
+                        )
                         return redirect(
                             url_for("rules_page", lang=lang, draft=draft_id)
                         )
+                except InvalidProductName:
+                    result = None
+                    error = (
+                        "أدخل اسم المنتج بالعربية أو الإنجليزية حتى 120 حرفًا."
+                        if ar
+                        else "Enter a product name in Arabic or English, up to 120 characters."
+                    )
                 except photos.InvalidPhoto:
                     error = (
                         "اختر صورة JPEG سليمة حتى 8 ميجابايت و25 مليون بكسل."
@@ -432,7 +502,7 @@ def install(app, connect, language):
                 if not row:
                     abort(404)
                 result = json.loads(row["draft"])
-                values = dict(row)
+                values = {k: row[k] for k in ("name_ar", "name_en", "generation")}
             if result and not form:
                 photo = result.get("photo", "")
                 values.update(result.get("options", {}))
@@ -458,16 +528,19 @@ def install(app, connect, language):
                     {k: v / 10 for k, v in result["inputs"].items()},
                     joint=result["joint"],
                 )
+                if copying:
+                    copy_values(values)
+                    result = revision = None
+                    draft_id = photo = ""
             drafts = (
                 c.execute(
-                    "SELECT id,name_ar,name_en FROM rule_sets ORDER BY id DESC"
+                    "SELECT id,name_ar,name_en,updated,json_extract(draft,'$.design_code') AS code,json_extract(draft,'$.public.quote_customer') AS customer FROM rule_sets ORDER BY id DESC"
                 ).fetchall()
                 if writer
                 else []
             )
             history = c.execute(
-                "SELECT id,revision,json_extract(payload, ?) AS title FROM rule_revisions ORDER BY id DESC",
-                ("$.name_" + lang,),
+                "SELECT id,set_id,revision,created,json_extract(payload,'$.design_code') AS code,json_extract(payload,'$.public.quote_customer') AS customer,json_extract(payload,'$.name_ar') AS name_ar,json_extract(payload,'$.name_en') AS name_en FROM rule_revisions ORDER BY id DESC",
             ).fetchall()
         return render_template(
             "rules.html",
@@ -500,7 +573,8 @@ def install(app, connect, language):
             draft_id=draft_id,
             drafts=drafts,
             revision=revision,
-            history=[(r, r["title"]) for r in history],
+            history=history,
+            copying=copying,
             photo=photo,
             photo_signature=photos.signature(photo) if photo and request.form else "",
             removed=removed,
