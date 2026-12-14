@@ -76,7 +76,12 @@ class Interface(unittest.TestCase):
             ops = loc('a[href^="/operations"]')
             home = loc('a[href^="/?lang="]').first
             click(ops)
-            click(loc(f'a[href="?lang={lang}"]').first)
+            with p.expect_navigation():
+                loc(".language").click()
+            expect(loc("html")).to_have_attribute(
+                "lang", "ar" if lang == "en" else "en"
+            )
+            click(loc(".language"))
             supplier = loc("section").nth(0)
             service = loc("section").nth(1)
             for section, n in [(supplier, "Vendor"), (service, "Cut")]:
@@ -97,8 +102,19 @@ class Interface(unittest.TestCase):
                 click(f.locator("button"))
                 expect(section.locator("tr")).to_contain_text(n + "2")
             click(home)
-            f = loc("main section form").first
+            f = loc("#item-dialog form")
+            p.set_viewport_size({"width": 390, "height": 844})
+            self.assertLessEqual(
+                p.evaluate("document.documentElement.scrollWidth"), 390
+            )
+            loc("#add-item").click()
+            expect(f).to_be_visible()
+            p.keyboard.press("Escape")
+            expect(f).not_to_be_visible()
+            p.set_viewport_size({"width": 1280, "height": 720})
+            loc("#add-item").click()
             click(f.locator("a"))
+            loc("#add-item").click()
             names(f, "Oak")
             f.locator("[name=price]").fill("15.25")
             f.locator("[name=supplier_id]").select_option("1")
@@ -123,6 +139,12 @@ class Interface(unittest.TestCase):
                 expect(f.locator("[name=grain]")).to_be_checked()
             click(f.locator("button").last)
             expect(loc("table")).to_contain_text("Customunit")
+            loc("#find").fill("oAk")
+            expect(loc("#matches")).to_have_text("1")
+            loc("#filter-status").select_option("0")
+            expect(loc("#empty")).to_be_visible()
+            loc("#clear").click()
+            expect(loc("#matches")).to_have_text("1")
             for k in codes:
                 details = loc("#manage-" + k)
                 row = details.locator("form").last
@@ -164,7 +186,7 @@ class Interface(unittest.TestCase):
             click(ops)
             click(supplier.locator("tr button"))
             click(home)
-            f = loc("main section form").first
+            loc("#add-item").click()
             names(f, "Birch")
             f.locator("[name=category]").select_option("board")
             f.locator("[name=unit]").select_option("sheet")

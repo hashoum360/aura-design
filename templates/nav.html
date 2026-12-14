@@ -1,6 +1,21 @@
-<form method="post" action="/logout" style="display:inline">
+{% from 'icons.html' import icon,brand %}
+<link rel="stylesheet" href="/static/ui.css">
+<script defer src="/static/ui.js"></script>
+<body class="{{request.endpoint}}">
+<header class="mast"><div class="wrap">
+{{brand()}}
+<nav aria-label="{{'القائمة الرئيسية' if ar else 'Main navigation'}}">
+{% for route,path,symbol,a,e in [('index','/','library','مكتبة الخامات','Materials'),('operations','/operations','people','الموردون والخدمات','Suppliers & services'),('rules_page','/rules','design','استوديو التصميم','Design studio')] %}
+<a href="{{path}}?lang={{lang}}" {% if route==request.endpoint %}aria-current="page"{% endif %}>{{icon(symbol)}}{{a if ar else e}}</a>
+{% endfor %}
+</nav>
+<div class="userbar">
+{% set alternate='en' if ar else 'ar' %}
+<a class="language" href="{{'/' if request.endpoint=='index' else ''}}?lang={{alternate}}{% if draft_id %}&draft={{draft_id}}{% elif revision %}&revision={{revision.id}}{% elif request.args.get('edit') %}&edit={{request.args.edit}}{% if request.args.kind %}&kind={{request.args.kind}}{% endif %}{% elif request.args.get('history') %}&history={{request.args.history}}{% endif %}">{{icon('globe')}}{{'English' if ar else 'العربية'}}</a>
+<span class="avatar" title="{{g.user.username}}">{{g.user.username[:1]|upper}}</span>
+<form method="post" action="/logout">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
 <input type="hidden" name="lang" value="{{lang}}">
-{{g.user.username}} · <button>{{'خروج' if ar else 'Sign out'}}</button>
+<button title="{{'خروج' if ar else 'Sign out'}}" aria-label="{{'خروج' if ar else 'Sign out'}}">{{icon('exit')}}</button>
 </form>
-<a href="/rules?lang={{lang}}">{{"قواعد التصنيع" if ar else "Manufacturing rules"}}</a>
+</div></div></header>

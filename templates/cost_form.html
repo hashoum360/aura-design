@@ -1,4 +1,4 @@
-<h3>{{'التكلفة المباشرة' if ar else 'Direct cost'}}</h3>
+<h3 id="cost">{{'التكلفة المباشرة' if ar else 'Direct cost'}}</h3>
 <p>{{'الأسعار بالجنيه. اختر الإكسسوارات للكميات المحسوبة فقط. أضف الخدمات المطلوبة، وتُستبعد الخدمات غير المختارة.' if ar else 'Prices in EGP. Link accessories only for calculated quantities. Only selected services are charged.'}}</p>
 <div class="grid">
 <label>{{'عرض القطع بالملليمتر (الفراغ يعني صفرًا)' if ar else 'Kerf in mm (blank means zero)'}}<input name="kerf" type="number" min="0" step="0.1" value="{{values.get('kerf','')}}"></label>

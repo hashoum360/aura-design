@@ -45,6 +45,12 @@ def install(app, connect, language):
             request.form.get("csrf", "").encode(), session["csrf"].encode()
         ):
             abort(400, "رمز غير صالح / Invalid CSRF token")
+        if request.endpoint == "static" and request.view_args.get("filename") in {
+            "ui.css",
+            "arabic.woff2",
+            "latin.woff2",
+        }:
+            return
         if request.endpoint in ("login", None):
             return
         with connect() as c:
@@ -66,7 +72,7 @@ def install(app, connect, language):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; "
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; "
             "base-uri 'none'; form-action 'self'"
         )
         return response

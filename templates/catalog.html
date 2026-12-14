@@ -1,7 +1,7 @@
 {% if g.user.role=='admin' %}
 {% for kind,items,a,e in [('unit',units,'وحدات القياس','Units'),('category',cats,'التصنيفات','Categories')] %}
 <details id="manage-{{kind}}">
-<summary>{{a if ar else e}}</summary>
+<summary>{{icon(kind)}} {{a if ar else e}}</summary>
 {% for item in items %}
 <form method="post" action="/lookup/{{kind}}">
 <input type="hidden" name="csrf" value="{{session.csrf}}">

@@ -1,20 +1,20 @@
-<!doctype html>
-<html lang="{{lang}}" dir="{{'rtl' if ar else 'ltr'}}">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Aura Design</title>
-<style>
-body{background:#f3f5f3;color:#193e38;font:1rem system-ui;margin:10vh auto;width:min(90%,24rem)}
-form{background:white;border-radius:1rem;padding:2rem}
-input,button{display:block;box-sizing:border-box;width:100%;padding:.8rem;margin:.5rem 0 1rem;border:1px solid #aabbb3;border-radius:.5rem}
-button{background:#195449;color:white;font:inherit}
-</style>
-<a href="?lang=ar">العربية</a> · <a href="?lang=en">English</a>
-<h1>Aura Design</h1>
+<!doctype html><html lang="{{lang}}" dir="{{'rtl' if ar else 'ltr'}}">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aura Design · {{'تسجيل الدخول' if ar else 'Sign in'}}</title>
+<link rel="stylesheet" href="/static/ui.css">
+{% from 'icons.html' import icon,brand %}
+<body class="login">
+<main class="signin">
+<div class="login-art">{{brand()}}{% include "illustration.html" %}</div>
+<div class="credentials">
+<nav><a href="?lang=ar" {% if ar %}aria-current="page"{% endif %}>العربية</a><a href="?lang=en" {% if not ar %}aria-current="page"{% endif %}>English</a></nav>
+<h1>{{'تسجيل الدخول' if ar else 'Sign in'}}</h1>
+<p>{{'ادخل إلى مساحة التصميم والتسعير' if ar else 'Access your design and costing workspace'}}</p>
 <form method="post">
 <input type="hidden" name="lang" value="{{lang}}">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
 {% if failed %}<p role="alert">{{'بيانات الدخول غير صحيحة' if ar else 'Invalid credentials'}}</p>{% endif %}
-<label>{{'اسم المستخدم' if ar else 'Username'}}<input required name="username" autocomplete="username"></label>
+<label>{{'اسم المستخدم' if ar else 'Username'}}<input required name="username" autocomplete="username" dir="auto"></label>
 <label>{{'كلمة المرور' if ar else 'Password'}}<input required name="password" type="password" autocomplete="current-password"></label>
-<button>{{'دخول' if ar else 'Sign in'}}</button>
-</form></html>
+<button>{{icon('lock')}}{{'دخول' if ar else 'Sign in'}}</button>
+</form></div></main></body></html>
