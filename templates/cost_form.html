@@ -1,5 +1,6 @@
 <h3 id="cost">{{'التكلفة المباشرة' if ar else 'Direct cost'}}</h3>
 <p>{{'الأسعار بالجنيه. اختر الإكسسوارات للكميات المحسوبة فقط. أضف الخدمات المطلوبة، وتُستبعد الخدمات غير المختارة.' if ar else 'Prices in EGP. Link accessories only for calculated quantities. Only selected services are charged.'}}</p>
+<p>{{"شريط الحواف يُحسب على الجهات الأربع لكل قطعة بعد التشذيب. اختر خامة الشريط بالمتر، وأضف أجرة اللصق فقط إذا كانت منفصلة. لإلغاء الشريط أدخل سمكًا صفريًا واترك الخيارين فارغين." if ar else "Tape covers all four edges of each trimmed piece. Select tape by metre and add labour only if billed separately. For no tape, enter zero thickness and leave both options blank."}}</p>
 <div class="grid">
 <label>{{'عرض القطع بالملليمتر (الفراغ يعني صفرًا)' if ar else 'Kerf in mm (blank means zero)'}}<input name="kerf" type="number" min="0" step="0.1" value="{{values.get('kerf','')}}"></label>
 {% for key,(label,source,unit) in bindings.items() %}

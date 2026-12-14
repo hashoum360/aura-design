@@ -94,7 +94,7 @@
 {% endfor %}
 </table>
 {% if result.schema>=2 %}
-<p>{{'B تراجع الظهر، G الخلوص، N عدد الأبواب. الظهر والأبواب خارج عمق الهيكل ولا يشملان شريط الحواف.' if ar else 'B back margin, G gap, N door count. Back and doors are outside the carcass depth and exclude tape.'}}</p>
+<p>{{'B تراجع الظهر، G الخلوص، N عدد الأبواب. الظهر والأبواب خارج عمق الهيكل.' if ar else 'B back margin, G gap, N door count. Back and doors are outside the carcass depth.'}}</p>
 {% for k,b in result.materials.items() %}
 <p>{{parts[k][i]}} · {{b['name_'+lang]}} #{{b.id}} · {{b.length_mm}} × {{b.width_mm}} × {{b.thickness_mm}} mm</p>
 {% endfor %}
@@ -106,7 +106,14 @@
 </details>{% endif %}
 {% endif %}
 
+{% if result.tape_basis %}
+<p id="tape-total"><strong>{{'شريط الحواف · كامل المحيط' if ar else 'Edge tape · full perimeter'}}</strong> · {{'%.4f'|format(result.tape/10000)}} {{units['m'][i]}}</p>
+{% if result.tape %}<details id="tape-details"><summary>{{'تفصيل الشريط حسب القطعة' if ar else 'Tape by part'}}</summary>
+<p>{{'٢ × (الطول + العرض) بعد التشذيب × العدد، دون هالك أو عرض المنشار.' if ar else '2 × (length + width) after trimming × quantity, excluding waste and kerf.'}}</p>
+{% for p in result.panels %}<p>{{parts[p.part][i]}} · <bdi dir="ltr">{{'%.4f'|format(p.perimeter/10000)}} × {{p.qty}} = {{'%.4f'|format(p.perimeter*p.qty/10000)}} m</bdi></p>{% endfor %}</details>{% endif %}
+{% else %}
 <p>{{'إجمالي شريط الحافة الأمامية' if ar else 'Total front edge tape'}} · {{result.tape/10}} mm</p>
+{% endif %}
 <small>{{'W العرض، H الارتفاع، S سُمك الجانب، T سُمك السقف. نخصم شريط الحافة من العمق ونضيف السماحية لكل طرف.' if ar else 'W width, H height, S side thickness, T top thickness. Subtract front tape from depth and add trim at both ends of each dimension.'}}</small>
 {% if result.cost %}{% include "cost_result.html" %}{% endif %}
 </section>
