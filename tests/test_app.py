@@ -415,6 +415,92 @@ class AuraDesignTests(unittest.TestCase):
         self.assertEqual(self.client.get("/rules?draft=1").status_code, 403)
         self.assertIn(b"964.0", self.client.get("/rules?revision=1").data)
 
+    def test_design_codes_and_independent_copy(self):
+        import json
+
+        data = dict(
+            self.fixture,
+            lang="ar",
+            quote_customer="أحمد",
+            quote_phone="0105555",
+            quote_delivery="oldterms",
+            quote_spec="oldspec",
+            quote_company="Studio",
+            name_en="",
+            quote_photo=(io.BytesIO(Path("docs/login.jpg").read_bytes()), "demo.jpg"),
+        )
+        self.assertEqual(self.post("/rules", data).status_code, 302)
+        self.post("/rules", dict(action="publish", draft=1, generation=1))
+        with site.connect() as c:
+            before = tuple(c.execute("SELECT * FROM rule_sets WHERE id=1").fetchone())
+            published = c.execute(
+                "SELECT payload FROM rule_revisions WHERE id=1"
+            ).fetchone()[0]
+        code = json.loads(published)["design_code"]
+        self.assertRegex(code, r"^هيكل — أحمد — \d{4}-\d{2}-\d{2} — D0001$")
+        for source in ("draft", "revision"):
+            page = self.client.get(f"/rules?{source}=1&copy=1").data
+            self.assertIn(b'name="draft" value=""', page)
+            self.assertIn(b'value="Studio"', page)
+            self.assertNotIn(b"0105555", page)
+            self.assertNotIn(b"oldterms", page)
+            self.assertNotIn(b"oldspec", page)
+            self.assertNotIn(b"data:image/jpeg", page)
+            self.assertIn(b'value="2000.0"', page)
+        copy = dict(
+            self.fixture, copying="1", quote_customer="أحمد", height="2100", lang="ar"
+        )
+        self.assertEqual(
+            self.post("/rules", dict(copy, draft="1", generation="2")).status_code, 400
+        )
+        self.assertEqual(self.post("/rules", copy).status_code, 302)
+        with site.connect() as c:
+            new = json.loads(
+                c.execute("SELECT draft FROM rule_sets WHERE id=2").fetchone()[0]
+            )
+            self.assertTrue(new["design_code"].endswith("D0002"))
+            self.assertNotEqual(code, new["design_code"])
+            self.assertEqual(new["inputs"]["height"], 21000)
+            self.assertEqual(
+                tuple(c.execute("SELECT * FROM rule_sets WHERE id=1").fetchone()),
+                before,
+            )
+            self.assertEqual(
+                c.execute("SELECT payload FROM rule_revisions WHERE id=1").fetchone()[
+                    0
+                ],
+                published,
+            )
+            c.execute("UPDATE users SET role='viewer'")
+        self.assertEqual(self.client.get("/rules?revision=1&copy=1").status_code, 403)
+        self.assertNotIn("أحمد".encode(), self.client.get("/rules").data)
+
+    def test_design_rename_preserves_published_code(self):
+        import json
+
+        self.post("/rules", dict(self.fixture, lang="en", quote_customer="Ali"))
+        self.post("/rules", dict(action="publish", draft="1", generation="1"))
+        self.post(
+            "/rules",
+            dict(
+                self.fixture,
+                draft="1",
+                generation="2",
+                lang="ar",
+                name_en="Wardrobe",
+                quote_customer="Mona",
+            ),
+        )
+        with site.connect() as c:
+            old = json.loads(
+                c.execute("SELECT payload FROM rule_revisions").fetchone()[0]
+            )
+            current = json.loads(c.execute("SELECT draft FROM rule_sets").fetchone()[0])
+        self.assertIn("Frame — Ali", old["design_code"])
+        self.assertIn("Wardrobe — Mona", current["design_code"])
+        self.assertEqual(current["code_date"], old["code_date"])
+        self.assertTrue(current["design_code"].endswith("D0001"))
+
     def test_rule_history_restore(self):
         from storage import snapshot
 

@@ -99,3 +99,20 @@ if (shortcuts.length) {
     show(remove.checked ? null : saved);
   };
 })();
+
+(() => {
+  const field = document.getElementById('design-search');
+  if (!field) return;
+  const normalize = s => s.normalize('NFKC').toLowerCase()
+    .replace(/[\u064B-\u065F\u0640]/g,'')
+    .replace(/[٠-٩]/g, n => String(n.charCodeAt(0)-1632));
+  const entries = [...document.querySelectorAll('.design-row')].map(row =>
+    [row, normalize(row.dataset.index+' '+row.querySelector('a').textContent)]);
+  const filter = () => {
+    const words = normalize(field.value.trim()).split(/\s+/);
+    for (const [row, index] of entries) row.hidden = !words.every(w => index.includes(w));
+    document.getElementById('no-design').hidden = !field.value.trim() || entries.some(([row]) => !row.hidden);
+  };
+  field.addEventListener('input', filter);
+  filter();
+})();

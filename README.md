@@ -1,6 +1,6 @@
 # Aura Design & Costing
 
-Arabic and English furniture design and costing tools for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.14 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
+Arabic and English furniture design and costing tools for local use. Aura Design uses its own SQLite database and has no AuraERP dependency. This version is v0.5.0-alpha.15 based on v0.4.1-rc.1. See [verification and limitations](CHANGELOG.md) and the [v0.5 technical plan](docs/rules.md).
 Supplier management belongs to AuraERP. Aura Design works independently without synchronizing supplier data. Existing local supplier records and links are preserved for compatibility. They are hidden and have no effect on pricing or item availability.
 
 
@@ -10,7 +10,7 @@ Supplier management belongs to AuraERP. Aura Design works independently without 
 
 The library searches both item names and the displayed unit locally. Combine category and status filters or clear them to see all records. Add and edit items in a dialog. Use the studio shortcuts to jump between dimensions, components, pricing and saved designs. The interface bundles Vazirmatn variable fonts from @fontsource-variable/vazirmatn 5.3.1 under the [OFL](static/Vazirmatn-LICENSE.txt).
 
-Screenshots use fictional records in Chromium. Desktop and 360px layouts were checked in Arabic and English. Physical phones and Safari remain unverified. No database changes in alpha.14.
+Screenshots use fictional records in Chromium. Desktop and 360px layouts were checked in Arabic and English. Physical phones and Safari remain unverified. No database changes in alpha.15.
 
 ## Start on Linux
 
@@ -90,3 +90,9 @@ Illustrative Arabic PDFs with fictional data and sample rates — [quotation](do
 ### Product photo
 
 In Design studio → Customer, choose one local .jpg or .jpeg file (up to 8 MiB and 25 megapixels). Check the preview, save the draft, then publish the saved version. The optional photo prints on its own page in the [customer quote example](docs/quote-ar.pdf) before the measured drawings. The example uses an illustrative JPEG of the Aura wardrobe artwork. Select a new file to replace it or check Remove photo and save. Previous publications retain their own copies.
+
+## Reuse a saved design
+
+Open Design studio → Saved designs and search by product, customer, date or D number. Writers can choose **Copy for new customer** on a draft or on a specific published revision. Enter a product name in either language and a new customer, review pricing and save as a new draft. Reopen the original directly only if you intend to update that draft.
+
+Codes such as Wardrobe — Sam — 2026-12-14 — D0007 are internal. They do not replace the quotation number or appear on customer PDFs. The final number distinguishes designs even when product, customer and date match.
