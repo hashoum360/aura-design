@@ -118,7 +118,7 @@ def catalog(c):
                m.length_mm,m.width_mm,m.grain,m.price_minor
         FROM materials m JOIN units_of_measure u ON m.unit=u.code
         JOIN categories k ON k.code=m.category
-        WHERE (m.supplier_id IS NULL OR EXISTS (SELECT 1 FROM suppliers s WHERE s.id=m.supplier_id AND s.active=1)) AND m.active AND u.active AND k.active AND m.category='board'
+        WHERE m.active AND u.active AND k.active AND m.category='board'
         AND m.length_mm>0 AND m.width_mm>0 AND m.thickness_mm>0 AND m.unit IN ('sheet','sheet_new') ORDER BY m.id"""
         )
     }

@@ -6,24 +6,20 @@
 
 {% from 'icons.html' import icon %}
 {% include 'nav.html' %}
-<main class="wrap"><div class="title"><h1>{{'الموردون والخدمات' if ar else 'Suppliers & services'}}</h1>
-    <p>{{'بيانات التواصل مع الموردين وأسعار خدمات التصنيع.' if ar else 'Supplier contacts and manufacturing rates.'}}</p></div>
+<main class="wrap"><div class="title"><h1>{{'خدمات التصنيع' if ar else 'Manufacturing services'}}</h1>
+    <p>{{'حدّد وحدة كل خدمة وسعرها وتابع تغيّر الأسعار.' if ar else 'Set units and rates for each service and track price changes.'}}</p></div>
     {% if error %}
 <p role="alert">{{error}}</p>
-{% endif %}{% for k,rows,a,e in [('supplier',suppliers,'الموردون','Suppliers'),('service',services,'خدمات التصنيع','Manufacturing services')] %}
-<section id="{{k}}"><h2>{{icon('people' if k=='supplier' else 'unit')}}{{a if ar else e}} <small>{{rows|length}}</small></h2>
-{% set v=edit if kind==k else none %}{% if g.user.role!='viewer' %}
+{% endif %}
+<section id="service"><h2>{{icon('unit')}}{{'قائمة الخدمات' if ar else 'Service catalog'}} <small>{{services|length}}</small></h2>
+{% set v=edit %}{% if g.user.role!='viewer' %}
 <form method="post" class="grid ops-form">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
 <input type="hidden" name="lang" value="{{lang}}">
-<input type="hidden" name="kind" value="{{k}}">
+<input type="hidden" name="kind" value="service">
 <input type="hidden" name="id" value="{{v.id if v else ''}}">
 <label>{{"الاسم بالعربية" if ar else "Arabic name"}}<input required name="name_ar" placeholder="الاسم بالعربية" value="{{v.name_ar if v else ''}}"></label>
 <label>{{"الاسم بالإنجليزية" if ar else "English name"}}<input required name="name_en" placeholder="English name" value="{{v.name_en if v else ''}}"></label>
-{% if k=='supplier' %}
-<label>{{"الهاتف" if ar else "Phone"}}<input name="phone" placeholder="{{'الهاتف' if ar else 'Phone'}}" value="{{v.phone if v else ''}}"></label>
-<label>{{"ملاحظات" if ar else "Notes"}}<input name="notes" placeholder="{{'ملاحظات' if ar else 'Notes'}}" value="{{v.notes if v else ''}}"></label>
-{% else %}
 <label>{{'الوحدة' if ar else 'Unit'}}<select name="unit"  required>
 {% for u in units if u.active or (v and v.unit==u.code) %}
 <option value="{{u.code}}" {% if v and v.unit==u.code %}selected{% endif %}>{{ul[u.code]}}{% if not u.active %} ({{'معطل' if ar else 'Inactive'}}){% endif %}
@@ -31,34 +27,26 @@
 {% endfor %}
 </select></label>
 <label>{{"السعر بالجنيه" if ar else "Price EGP"}}<input name="price" type="number" min="0" step="0.01" required placeholder="EGP" value="{{'%.2f'|format(v.price_minor/100) if v else ''}}"></label>
-<label>{{'المورد' if ar else 'Supplier'}}<select name="supplier_id" >
-<option value="">{{'تنفيذ داخلي / بدون مورد' if ar else 'Internal / no supplier'}}</option>
-{% for x in suppliers if x.active or (v and v.supplier_id==x.id) %}
-<option value="{{x.id}}" {% if v and v.supplier_id==x.id %}selected{% endif %}>{{sl[x.id]}}{% if not x.active %} ({{'معطل' if ar else 'Inactive'}}){% endif %}
-</option>
-{% endfor %}
-</select></label>
-{% endif %}
 <div class="actions"><button>{{icon("check")}}{{'حفظ' if ar else 'Save'}}</button>
 <a href="?lang={{lang}}">{{'إلغاء' if ar else 'Cancel'}}</a></div>
 </form>
 {% endif %}
 <div class="table-wrap"><table>
-{% for r in rows %}
+{% for r in services %}
 <tr>
 <td>{{r.name_ar if ar else r.name_en}}</td>
 <td>
-{% if k=='service' %}{{'%.2f'|format(r.price_minor/100)}} EGP / {{ul.get(r.unit,r.unit)}} · {{sl.get(r.supplier_id,'—')}}{% else %}{{r.phone}} · {{r.notes}}{% endif %}
+{{'%.2f'|format(r.price_minor/100)}} EGP / {{ul.get(r.unit,r.unit)}}
 </td>
 <td><span class="state {{'on' if r.active}}">{{('نشط'  if r.active else 'معطل') if ar else ('Active' if r.active else 'Inactive')}}</span></td>
 <td>
 {% if g.user.role!='viewer' %}
-<a href="?lang={{lang}}&kind={{k}}&edit={{r.id}}#{{k}}">{{icon("edit")}}{{'تعديل' if ar else 'Edit'}}</a>
-{% endif %}{% if k=='service' %} · <a href="?lang={{lang}}&history={{r.id}}#history">{{'تاريخ السعر' if ar else 'History'}}</a>
-{% endif %}{% if g.user.role!='viewer' %}
+<a href="?lang={{lang}}&kind=service&edit={{r.id}}#service">{{icon("edit")}}{{'تعديل' if ar else 'Edit'}}</a>
+{% endif %} · <a href="?lang={{lang}}&history={{r.id}}#history">{{'تاريخ السعر' if ar else 'History'}}</a>
+{% if g.user.role!='viewer' %}
 <form method="post" style="display:inline">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
-<input type="hidden" name="kind" value="{{k}}">
+<input type="hidden" name="kind" value="service">
 <input type="hidden" name="lang" value="{{lang}}">
 <input type="hidden" name="id" value="{{r.id}}">
 <button name="toggle" value="1">{{('تعطيل' if r.active else 'تفعيل') if ar else ('Disable' if r.active else 'Enable')}}</button>
@@ -67,9 +55,9 @@
 </td>
 </tr>
 {% endfor %}
-</table></div>{% if not rows %}<p class="blank">{{'لا توجد سجلات بعد' if ar else 'No records yet'}}</p>{% endif %}
+</table></div>{% if not services %}<p class="blank">{{'لا توجد سجلات بعد' if ar else 'No records yet'}}</p>{% endif %}
 </section>
-{% endfor %}{% if history %}
+{% if history %}
 <section id="history"><h2>{{"تاريخ الأسعار" if ar else "Price history"}}</h2>
 {% for h in history %}
 <p>{{h.recorded_at}} UTC — {{'%.2f'|format(h.price_minor/100)}} EGP</p>
