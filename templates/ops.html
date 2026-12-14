@@ -11,6 +11,7 @@
     {% if error %}
 <p role="alert">{{error}}</p>
 {% endif %}
+{% if pending %}<p><a href="#pending">{{"بانتظار التسعير" if ar else "Awaiting prices"}} · {{pending|length}} ↓</a></p>{% endif %}
 <section id="service"><h2>{{icon('unit')}}{{'قائمة الخدمات' if ar else 'Service catalog'}} <small>{{services|length}}</small></h2>
 {% set v=edit %}{% if g.user.role!='viewer' %}
 <form method="post" class="grid ops-form">
@@ -18,6 +19,7 @@
 <input type="hidden" name="lang" value="{{lang}}">
 <input type="hidden" name="kind" value="service">
 <input type="hidden" name="id" value="{{v.id if v else ''}}">
+{% if starter %}<input type="hidden" name="starter" value="{{request.args.starter}}">{% endif %}
 <label>{{"الاسم بالعربية" if ar else "Arabic name"}}<input required name="name_ar" placeholder="الاسم بالعربية" value="{{v.name_ar if v else ''}}"></label>
 <label>{{"الاسم بالإنجليزية" if ar else "English name"}}<input required name="name_en" placeholder="English name" value="{{v.name_en if v else ''}}"></label>
 <label>{{'الوحدة' if ar else 'Unit'}}<select name="unit"  required>
@@ -26,7 +28,8 @@
 </option>
 {% endfor %}
 </select></label>
-<label>{{"السعر بالجنيه" if ar else "Price EGP"}}<input name="price" type="number" min="0" step="0.01" required placeholder="EGP" value="{{'%.2f'|format(v.price_minor/100) if v else ''}}"></label>
+<label>{{"قاعدة الحساب" if ar else "Calculation basis"}}<select name="basis" id="basis">{% for code,label in bases.items() %}<option value="{{code}}" data-units="{{allowed.get(code,[])|join(',')}}" {% if v and v.basis==code %}selected{% endif %}>{{label[0 if ar else 1]}}</option>{% endfor %}</select></label>
+<label>{{"السعر بالجنيه أو النسبة ٪" if ar else "Rate in EGP or %"}}<input name="price" type="number" min="0" step="0.01" required placeholder="EGP" value="{{'%.2f'|format(v.price_minor/100) if v and not starter else ''}}"></label>
 <div class="actions"><button>{{icon("check")}}{{'حفظ' if ar else 'Save'}}</button>
 <a href="?lang={{lang}}">{{'إلغاء' if ar else 'Cancel'}}</a></div>
 </form>
@@ -34,9 +37,9 @@
 <div class="table-wrap"><table>
 {% for r in services %}
 <tr>
-<td>{{r.name_ar if ar else r.name_en}}</td>
+<td>{{r.name_ar if ar else r.name_en}}<br><small>{% if r.group_name %}{{groups[r.group_name][0 if ar else 1]}} · {% endif %}{{bases[r.basis][0 if ar else 1]}}</small></td>
 <td>
-{{'%.2f'|format(r.price_minor/100)}} EGP / {{ul.get(r.unit,r.unit)}}
+{{'%.2f'|format(r.price_minor/100)}} {{"%" if r.basis=="percent" else "EGP"}}{% if r.basis!="percent" %} / {{ul.get(r.unit,r.unit)}}{% endif %}
 </td>
 <td><span class="state {{'on' if r.active}}">{{('نشط'  if r.active else 'معطل') if ar else ('Active' if r.active else 'Inactive')}}</span></td>
 <td>
@@ -55,12 +58,13 @@
 </td>
 </tr>
 {% endfor %}
-</table></div>{% if not services %}<p class="blank">{{'لا توجد سجلات بعد' if ar else 'No records yet'}}</p>{% endif %}
+</table></div>{% if not services %}<p class="blank">{{'لم تُسعّر أي خدمة بعد' if ar else 'No priced services yet'}}</p>{% endif %}
 </section>
+{% include "pending.html" %}
 {% if history %}
 <section id="history"><h2>{{"تاريخ الأسعار" if ar else "Price history"}}</h2>
 {% for h in history %}
-<p>{{h.recorded_at}} UTC — {{'%.2f'|format(h.price_minor/100)}} EGP</p>
+<p>{{h.recorded_at}} UTC — {{'%.2f'|format(h.price_minor/100)}} {{'%' if h.basis=='percent' else 'EGP'}} {% if h.basis %} · {{bases[h.basis][0 if ar else 1]}}{% endif %}</p>
 {% endfor %}
 </section>
 {% endif %}

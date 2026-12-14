@@ -1,0 +1,14 @@
+<h3>{{'خدمات التصنيع الإضافية' if ar else 'Configurable services'}}</h3>
+<p>{{'اختر الخدمات المطلوبة فقط. النسبة من الألواح والخامات والإكسسوارات قبل الخدمات. تجنّب إدخال النقل مرتين.' if ar else 'Select only required services. Percentages use stock and materials before services. Avoid adding transport twice.'}}</p>
+<div class="grid service-choices">
+{% for code,s in available.extras.items() %}
+<div>
+<label><input type="checkbox" name="extra_{{code}}" value="1" {% if values.get('extra_'+code) %}checked{% endif %}> {{s['name_'+lang]}}</label>
+<small>{{s.label[i]}} · {{money(s.price_minor)}} {{'%' if s.basis=='percent' else 'EGP / '+s['unit_'+lang]}}</small>
+{% if s.basis=='manual' %}<label>{{'الكمية' if ar else 'Quantity'}} · {{s['unit_'+lang]}}<input type="number" step="0.0001" min="0.0001" name="qty_{{code}}" value="{{values.get('qty_'+code,'')}}"></label>{% endif %}
+</div>
+{% else %}<p>{{'أدخل أسعار الخدمات من قائمة خدمات التصنيع لتظهر هنا.' if ar else 'Price services in the manufacturing catalog to enable them here.'}}</p>{% endfor %}
+{% for field in values if field.startswith('extra_') and field[6:] not in available.extras %}
+<label><input type="checkbox" name="{{field}}" value="1" checked>{{'خدمة غير متاحة، ألغِ تحديدها' if ar else 'Unavailable service, deselect to continue'}} #{{field[6:]}}</label>
+{% endfor %}
+</div>

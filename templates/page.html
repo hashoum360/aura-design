@@ -18,15 +18,17 @@
 </div></div>
 {% include 'illustration.html' %}
 </div>
+{% if pending %}<p><a href="#pending">{{"بانتظار التسعير" if ar else "Awaiting prices"}} · {{pending|length}} ↓</a></p>{% endif %}
 {% if g.user.role!='viewer' %}
 <dialog id="item-dialog" {% if edit or error %}data-start{% endif %} aria-labelledby="item-heading">
-<div class="dialog-head"><h2 id="item-heading">{{('تعديل صنف' if edit else 'إضافة صنف') if ar else ('Edit item' if edit else 'Add item')}}</h2>
+<div class="dialog-head"><h2 id="item-heading">{{('تعديل صنف' if edit and not starter else 'إضافة صنف') if ar else ('Edit item' if edit and not starter else 'Add item')}}</h2>
 <button data-dismiss aria-label="{{'إغلاق' if ar else 'Close'}}">{{icon('close')}}</button></div>
 {% if error %}<p role="alert">{{error}}</p>{% endif %}
 <form method="post" class="item-form grid">
 <input type="hidden" name="csrf" value="{{session.csrf}}">
 <input type="hidden" name="lang" value="{{lang}}">
 <input type="hidden" name="id" value="{{edit.id if edit else ''}}">
+{% if starter %}<input type="hidden" name="starter" value="{{request.args.starter}}">{% endif %}
 <label>{{"الاسم بالعربية" if ar else "Arabic name"}}<input name="name_ar" required maxlength="200" placeholder="الاسم بالعربية" value="{{edit.name_ar if edit else ''}}"></label>
 <label>{{"الاسم بالإنجليزية" if ar else "English name"}}<input name="name_en" required maxlength="200" placeholder="English name" value="{{edit.name_en if edit else ''}}"></label>
 <div class="lookup"><label>{{'التصنيف' if ar else 'Category'}}<select name="category">
@@ -45,7 +47,7 @@
 </select>
 </label>
 <button type="button" data-open="unit" aria-label="{{'إضافة' if ar else 'Add'}} unit">+</button></div>
-<label>{{'السعر بالجنيه' if ar else 'Price EGP'}}<input name="price" type="number" min="0" max="100000000" step="0.01" required value="{{'%.2f'|format(edit.price_minor/100) if edit else ''}}">
+<label>{{'السعر بالجنيه' if ar else 'Price EGP'}}<input name="price" type="number" min="0" max="100000000" step="0.01" required value="{{'%.2f'|format(edit.price_minor/100) if edit and not starter else ''}}">
 </label>
 <div class="dimensions">
 {% for k,a,e in [('length_mm','الطول','Length'),('width_mm','العرض','Width'),('thickness_mm','السمك','Thickness')] %}
@@ -119,7 +121,7 @@
 {% if rows %}<button class="secondary" id="clear">{{'مسح عوامل التصفية' if ar else 'Clear filters'}}</button>{% elif g.user.role!='viewer' %}<p>{{'أضف أول صنف لبدء تسجيل الخامات والأسعار.' if ar else 'Add your first item to start tracking materials and prices.'}}</p>{% endif %}
 </div>
 <div class="count" aria-live="polite">{{'عدد النتائج' if ar else 'Results'}} <b id="matches">{{rows|length}}</b></div>
-</section>
+</section>{% include "pending.html" %}
 
 {% if history %}
 <section id="history">

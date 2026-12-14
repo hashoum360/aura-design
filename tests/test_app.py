@@ -47,7 +47,7 @@ class AuraDesignTests(unittest.TestCase):
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
             self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
             self.assertEqual(
-                conn.execute("SELECT COUNT(*) FROM units_of_measure").fetchone()[0], 9
+                conn.execute("SELECT COUNT(*) FROM units_of_measure").fetchone()[0], 14
             )
 
     def test_custom_unit_and_material_with_price_history(self):
@@ -92,6 +92,126 @@ class AuraDesignTests(unittest.TestCase):
                 ).fetchone()[0],
                 1,
             )
+
+    def test_unpriced_catalog_and_promotion(self):
+        import catalog, costing
+
+        site.init()
+        with site.connect() as c:
+            services = catalog.pending(c, "service")
+            materials = catalog.pending(c, "material")
+            self.assertEqual(len(services), 25)
+            self.assertEqual(len(materials), 37)
+            self.assertEqual(len(set(r["category"] for r in services)), 4)
+            self.assertFalse(costing.choices(c)["extras"])
+        for table in (
+            "price_history",
+            "service_price_history",
+            "materials",
+            "manufacturing_services",
+        ):
+            self.assertEqual(self.count(table), 0)
+        for row, path, table in [
+            (services[0], "/operations", "service_price_history"),
+            (materials[0], "/", "price_history"),
+        ]:
+            data = dict(row)
+            data.update(
+                id="",
+                starter=row["id"],
+                price="",
+                length_mm=2800,
+                width_mm=2070,
+                thickness_mm=18,
+            )
+            self.assertEqual(self.post(path, data).status_code, 200)
+            self.assertEqual(self.count(table), 0)
+            data.update(price="123")
+            self.assertEqual(self.post(path, data).status_code, 302)
+            self.assertEqual(self.post(path, data).status_code, 200)
+            self.assertEqual(self.count(table), 1)
+        site.init()
+        with site.connect() as c:
+            self.assertEqual(len(catalog.pending(c, "service")), 24)
+            self.assertEqual(len(catalog.pending(c, "material")), 36)
+            self.assertEqual(costing.choices(c)["extras"]["1"]["basis"], "pieces")
+            self.assertFalse(costing.choices(c)["cut"])
+            self.assertFalse(c.execute("PRAGMA foreign_key_check").fetchall())
+
+    def test_configured_service_snapshot(self):
+        import json
+
+        service = dict(
+            kind="service",
+            name_ar="تجربة",
+            name_en="Labour",
+            basis="manual",
+            unit="hour",
+            price="120",
+        )
+        self.post("/operations", service)
+        data = dict(self.fixture, extra_1="1", qty_1="1.25")
+        self.assertEqual(self.post("/rules", dict(data, qty_1="")).status_code, 200)
+        self.assertEqual(self.post("/rules", data).status_code, 302)
+        publish = dict(action="publish", draft=1, generation=1)
+        self.assertEqual(self.post("/rules", publish).status_code, 302)
+        self.post("/operations", dict(service, id=1, price="200"))
+        self.assertEqual(
+            self.post("/rules", dict(publish, generation=2)).status_code, 409
+        )
+        with site.connect() as c:
+            cost = json.loads(
+                c.execute("SELECT payload FROM rule_revisions").fetchone()[0]
+            )["cost"]
+        self.assertEqual(cost["total"], 15000)
+        self.assertIn(b"150.00", self.client.get("/rules?revision=1").data)
+        self.assertIn(b"250.00", self.post("/rules", dict(data, action="preview")).data)
+        self.post("/operations", dict(kind="service", id=1, toggle=1))
+        self.assertEqual(self.post("/rules", data).status_code, 200)
+        self.assertIn(
+            b"Unavailable service", self.client.get("/rules?draft=1&lang=en").data
+        )
+
+    def test_service_quantities_and_percentage(self):
+        import costing
+
+        result = self.interior_example(
+            doors="2", gap="2", door_thickness="18", threshold="1900", low="3", high="4"
+        )
+
+        def charge(basis):
+            lines = [
+                dict(key="stock", qty="3", amount=10000),
+                dict(key="cut", amount=6000),
+                dict(key="tape", amount=5000),
+            ]
+            available = {
+                "extras": {"1": dict(basis=basis, price_minor=1000, unit="piece")}
+            }
+            costing.extra_services(result, {"extra_1": "1"}, available, lines, [])
+            return lines[-1]["amount"]
+
+        with self.assertRaises(costing.InvalidBinding):
+            charge("sheets")
+        result["materials"] = {p["part"]: {"id": 1} for p in result["panels"]}
+        for key, amount in dict(
+            pieces=23000,
+            sheets=3000,
+            doors=2000,
+            hinged=2000,
+            drawers=2000,
+            hinges=8000,
+            lighting=906,
+            fixed=1000,
+            percent=1500,
+        ).items():
+            self.assertEqual(charge(key), amount, key)
+        self.assertEqual(charge("perimeter"), round(result["tape"] / 10))
+        self.assertGreater(charge("area"), 0)
+        result["front"] = dict(mode="sliding")
+        self.assertEqual(charge("sliding"), 2000)
+        with self.assertRaises(costing.InvalidBinding):
+            charge("hinged")
 
     def test_board_dimensions_required(self):
         data = {

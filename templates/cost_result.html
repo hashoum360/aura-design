@@ -10,9 +10,9 @@
 <table id="cost-lines">
 <tr>{% for a,e in [('البند','Item'),('الكمية','Quantity'),('سعر الوحدة','Unit price'),('القيمة','Amount')] %}<th>{{a if ar else e}}</th>{% endfor %}</tr>
 {% for row in cost.lines %}
-<tr><td>{{bindings[row.key][0][i] if row.key!='stock' else ('ألواح' if ar else 'Stock')}} · {{row.item['name_'+lang]}} #{{row.item.id}}
+<tr><td>{{row.item.label[i] if row.key=='extra' else bindings[row.key][0][i] if row.key!='stock' else ('ألواح' if ar else 'Stock')}} · {{row.item['name_'+lang]}} #{{row.item.id}}
 {% if row.key=='stock' %}<br><small>{{row.pieces}} {{'قطعة' if ar else 'blanks'}} · {{'%.3f'|format(row.used/100000000)}} / {{'%.3f'|format(row.purchased/100000000)}} m² · {{'استغلال' if ar else 'utilization'}} {{'%.1f'|format(100*row.used/row.purchased)}}%</small>{% endif %}
-</td><td>{{row.qty}} {{units[row.unit][i]}}</td><td>{{money(row.item.price_minor)}}</td><td>{{money(row.amount)}}</td></tr>
+</td><td>{{row.qty}} {{('EGP' if row.item.basis=='percent' else row.item['unit_'+lang]) if row.key=='extra' else units[row.unit][i]}}</td><td>{{money(row.item.price_minor)}}{{'%' if row.key=='extra' and row.item.basis=='percent'}}</td><td>{{money(row.amount)}}</td></tr>
 {% endfor %}
 </table>
 <h3>{{('مجموع البنود المسعّرة فقط' if ar else 'Priced subtotal only') if cost.missing else ('إجمالي التكلفة المباشرة المقدرة' if ar else 'Estimated direct total')}} · <b id="cost-total">{{money(cost.total)}}</b> EGP</h3>

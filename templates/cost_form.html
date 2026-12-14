@@ -15,6 +15,7 @@
 </select></label>
 {% endfor %}
 </div>
+{% include "extra_services.html" %}
 <h3>{{'المصروفات وسعر البيع' if ar else 'Expenses and selling price'}}</h3>
 <p>{{'أدخل مبالغ إضافية بالجنيه للوحدة كاملة. المبلغ الفارغ يساوي صفرًا. اترك الطريقة والنسبة فارغتين لحساب التكلفة فقط.' if ar else 'Enter extra EGP amounts for the whole wardrobe. Blank amounts count as zero. Leave method and rate blank for cost only.'}}</p>
 <div class="grid">
