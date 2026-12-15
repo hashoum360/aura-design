@@ -63,3 +63,5 @@ python /absolute/path/to/aura-design/deploy/design_link.py
 ```
 
 Open http://127.0.0.1:8000 in a browser. The launcher uses http://localhost:5050 for Design so the apps use separate cookie hosts. Override AURA_DESIGN_URL with an HTTPS origin for a remote Design instance. Leave it empty to hide the link. The launcher uses the pinned ERP navigation API and binds only to loopback. The original desktop shortcut remains unchanged.
+
+The launcher also works from deploy/ when aura-design and auraerp are sibling folders. For other locations, run `python design_link.py --erp-dir "/path/to/auraerp"` or set AURAERP_DIR. Use only a trusted installation with a migrated aura.db. An explicit path takes precedence over the current folder. If port 8000 is occupied, append `--port 8001`. Keep the terminal open and visit the printed URL. Stop with Ctrl+C.
