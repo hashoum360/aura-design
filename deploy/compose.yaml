@@ -16,7 +16,9 @@ services:
     <<: *app
     build: {context: ., target: erp}
     networks: [erp]
-    environment: {SITE: "${ERP_HOST:-erp.localhost}"}
+    environment:
+      SITE: "${ERP_HOST:-erp.localhost}"
+      AURA_DESIGN_URL: "https://${DESIGN_HOST:-design.localhost}:${TLS_PORT:-8443}"
     volumes: [erpdata:/data]
   design:
     <<: *app

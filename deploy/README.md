@@ -49,3 +49,17 @@ docker compose exec -T erp python snapshot.py export > "/secure/erp-$stamp.db"
 These are plaintext database snapshots. Before using live data, schedule encrypted off-host copies, monitor failures and disk space, and rehearse recovery. Import into a fresh project with empty volumes using the commands above. Imports validate SQLite integrity and clear sessions. Archive other external files separately. New proxy volumes issue a new root certificate. Retain the old volumes and previous images for rollback. Stop writes before switching projects. Never run down -v against business volumes.
 
 Before rollout review dependency advisories and image updates, confirm backup recovery and test both apps with representative non-production data and expected concurrency. Keep access private.
+
+## Open Design from the ERP sidebar
+
+After signing in, select **التصميم والتكلفة Aura Design ↗**. The new tab opens the Design home page or its own sign-in form. The link contains no customer information, login token or return URL. ERP access grants no Design permissions.
+
+Compose builds the link from DESIGN_HOST and TLS_PORT. Use the browser-visible DNS name and published port. Existing installations can rebuild with `docker compose up -d --build --wait` after refreshing the deployment files and backing up the databases. Use the same Compose project and volumes. The ERP checkout itself stays unchanged.
+
+For a browser-only local installation, start Design normally on port 5050. From the existing migrated ERP folder, start the optional launcher instead of sales.py with
+
+```sh
+python /absolute/path/to/aura-design/deploy/design_link.py
+```
+
+Open http://127.0.0.1:8000 in a browser. The launcher uses http://localhost:5050 for Design so the apps use separate cookie hosts. Override AURA_DESIGN_URL with an HTTPS origin for a remote Design instance. Leave it empty to hide the link. The launcher uses the pinned ERP navigation API and binds only to loopback. The original desktop shortcut remains unchanged.

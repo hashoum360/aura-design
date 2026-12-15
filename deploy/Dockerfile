@@ -14,6 +14,7 @@ ENV SERVICE=design AURA_DB=/data/design.db AURA_HTTPS=1
 USER 10001:10001
 FROM base AS erp
 COPY sources/erp/ .
+COPY design_link.py .
 COPY gateway.py snapshot.py .
 RUN chmod -R a+rX /app
 ENV SERVICE=erp

@@ -36,6 +36,10 @@ def login(site, password, tmp):
     form = urlencode({field: token, "username": "admin", "password": password})
     ok = subprocess.check_output(req + ["--data-binary", "@-"], input=form, text=True)
     assert ok.split()[1] in ("302", "303"), ok.splitlines()[0]
+    if site == "erp":
+        menu = subprocess.check_output(req[:-1] + [url.replace("/login", "/account/password")], text=True)
+        link = 'href="https://design.localhost:18443/" target="_blank" rel="noopener noreferrer"'
+        assert link not in page and menu.count(link) == 1, menu.splitlines()[0]
     print(site, "HTTPS, cookies, CSRF and login passed", flush=True)
 
 

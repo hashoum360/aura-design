@@ -7,6 +7,9 @@ data = Path("/data")
 host = os.environ["SITE"]
 if os.environ["SERVICE"] == "erp":
     import core
+    from design_link import install
+
+    install(core, os.environ["AURA_DESIGN_URL"])
 
     core.BASE = data
     core.DB_PATH = data / "aura.db"
