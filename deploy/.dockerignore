@@ -1,0 +1,11 @@
+*
+!sources/
+sources/*
+!sources/erp/
+!sources/design/
+!gateway.py
+**/*.db*
+**/*.log
+**/__pycache__
+!Caddyfile
+!snapshot.py
