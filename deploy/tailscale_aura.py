@@ -27,9 +27,20 @@ def application():
     else:
         os.environ["AURA_HTTPS"] = "1"
         from app import app as serve
-        serve.config["TRUSTED_HOSTS"] = [host]
+        serve.config["TRUSTED_HOSTS"] = [host, "localhost", "127.0.0.1"]
+        from security import DesignSessions
+        if not isinstance(serve.session_interface, DesignSessions):
+            raise RuntimeError("Install matching security.py")
 
     def private(env, start):
+        if (service == "design"
+                and env.get("REMOTE_ADDR") in ("127.0.0.1", "::1")
+                and env.get("HTTP_HOST", "").lower() in ("localhost:5050", "127.0.0.1:5050")
+                and env.get("wsgi.url_scheme") == "http"
+                and not any(k.startswith(("HTTP_X_FORWARDED_", "HTTP_TAILSCALE_"))
+                            or k in ("HTTP_FORWARDED", "HTTP_X_REAL_IP") for k in env)):
+            env["aura.local_design"] = True
+            return serve(env, start)
         if (env.get("HTTP_HOST", "").lower() != f"{host}:{PORTS[service][1]}"
                 or env.get("HTTP_X_FORWARDED_PROTO") != "https"):
             start("400 Bad Request", [("Content-Type", "text/plain")])

@@ -1,13 +1,35 @@
+import hashlib
 import os
 import secrets
 from datetime import timedelta
 
 import click
+from flask.sessions import SecureCookieSessionInterface
 from flask import abort, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
+def local_request():
+    return request.environ.get("aura.local_design") is True
+
+
+class DesignSessions(SecureCookieSessionInterface):
+    def get_cookie_secure(self, app):
+        return False if local_request() else super().get_cookie_secure(app)
+
+    def get_cookie_name(self, app):
+        return "aura_design_local" if local_request() else super().get_cookie_name(app)
+
+
 def install(app, connect, language):
+    app.session_interface = DesignSessions()
+    # One local login per account in the single-worker Serve deployment.
+    # Credential changes invalidate the mapping even across CLI processes.
+    local_tokens = {}
+
+    def local_identity(row):
+        return hashlib.sha256(row["digest"].encode()).digest()
+
     app.config.update(
         SECRET_KEY=os.environ.get("AURA_SECRET_KEY") or secrets.token_hex(32),
         SESSION_COOKIE_NAME="aura_design_session",
@@ -46,6 +68,10 @@ def install(app, connect, language):
         ):
             request.max_content_length = 10 * 1024**2
             request.max_form_memory_size = 2 * 1024**2
+        if session.get("local_design", False) != local_request():
+            session.clear()
+        if local_request():
+            session["local_design"] = True
         if "csrf" not in session:
             session["csrf"] = secrets.token_hex(32)
         if request.method == "POST" and not secrets.compare_digest(
@@ -61,9 +87,22 @@ def install(app, connect, language):
         if request.endpoint in ("login", None):
             return
         with connect() as c:
-            g.user = c.execute(
-                "SELECT username,role FROM users WHERE token=?", (session.get("token"),)
-            ).fetchone()
+            if local_request():
+                row = c.execute(
+                    "SELECT username,role,digest FROM users WHERE username=?",
+                    (session.get("local_username"),),
+                ).fetchone()
+                g.user = None
+                if row and local_tokens.get(row["username"]) == (
+                    session.get("token"),
+                    local_identity(row),
+                ):
+                    g.user = {"username": row["username"], "role": row["role"]}
+            else:
+                g.user = c.execute(
+                    "SELECT username,role FROM users WHERE token=?",
+                    (session.get("token"),),
+                ).fetchone()
         if not g.user:
             return redirect(url_for("login", lang=language()))
         if request.method == "POST" and request.endpoint != "logout":
@@ -98,7 +137,14 @@ def install(app, connect, language):
                     session.permanent = True
                     session["token"] = secrets.token_hex(32)
                     session["csrf"] = secrets.token_hex(32)
-                    if not c.execute(
+                    if local_request():
+                        session["local_design"] = True
+                        session["local_username"] = row["username"]
+                        local_tokens[row["username"]] = (
+                            session["token"],
+                            local_identity(row),
+                        )
+                    elif not c.execute(
                         "UPDATE users SET token=? WHERE username=? AND digest=?",
                         (session["token"], row["username"], row["digest"]),
                     ).rowcount:
@@ -110,7 +156,12 @@ def install(app, connect, language):
 
     @app.post("/logout")
     def logout():
-        with connect() as c:
-            c.execute("UPDATE users SET token=NULL WHERE token=?", (session["token"],))
+        if local_request():
+            local_tokens.pop(session["local_username"], None)
+        else:
+            with connect() as c:
+                c.execute(
+                    "UPDATE users SET token=NULL WHERE token=?", (session["token"],)
+                )
         session.clear()
         return redirect(url_for("login", lang=language()))

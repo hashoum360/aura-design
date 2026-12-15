@@ -99,3 +99,9 @@ systemctl --user disable --now aura-erp aura-design
 ```
 
 Lingering affects all user services. Disable it only if you enabled it solely for Aura and no longer need it. Encrypted home folders may require login after reboot.
+
+### Dual access for the existing system-wide services
+
+With the single-worker Design service on 127.0.0.1:5050, open http://localhost:5050 locally or the private Tailscale HTTPS URL on port 9443 remotely. Keep the loopback bind. The local HTTP cookie is host-only, HttpOnly and SameSite Strict. Tailscale cookies retain Secure. Both routes use the same data. Local logins are held in worker memory and expire at restart. One local login per account is supported. Keep the same local hostname when signing in.
+
+For the Linux Mint installation with the existing ERP shortcut, run install_dual.py from an extracted release against the installed folders. It verifies the previous Design files and saves the originals beside the Design project before updating security.py, deploy/tailscale_aura.py and ERP static/aura-preferences.js. Restart only the Design service. Hard-refresh the ERP page to reload the script. The shortcut switches to localhost for loopback HTTP pages and keeps its configured Tailscale URL for remote pages. ERP updates replacing the static file may require reinstalling the shortcut. To roll back, copy the three originals from the printed backup folder to those paths and restart Design.
