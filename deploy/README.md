@@ -56,12 +56,16 @@ After signing in, select **التصميم والتكلفة Aura Design ↗**. Th
 
 Compose builds the link from DESIGN_HOST and TLS_PORT. Use the browser-visible DNS name and published port. Existing installations can rebuild with `docker compose up -d --build --wait` after refreshing the deployment files and backing up the databases. Use the same Compose project and volumes. The ERP checkout itself stays unchanged.
 
-For a browser-only local installation, start Design normally on port 5050. From the existing migrated ERP folder, start the optional launcher instead of sales.py with
+### One-command local startup for Linux Mint
+
+Keep a backup before upgrading either application. Use your existing migrated ERP installation and a trusted Design checkout with dependencies installed. Stop the previous ERP launcher before switching. From the aura-design folder run
 
 ```sh
-python /absolute/path/to/aura-design/deploy/design_link.py
+python3 deploy/design_link.py --erp-dir "/absolute/path/to/auraerp"
 ```
 
-Open http://127.0.0.1:8000 in a browser. The launcher uses http://localhost:5050 for Design so the apps use separate cookie hosts. Override AURA_DESIGN_URL with an HTTPS origin for a remote Design instance. Leave it empty to hide the link. The launcher uses the pinned ERP navigation API and binds only to loopback. The original desktop shortcut remains unchanged.
+Omit --erp-dir when the projects are sibling directories named aura-design and auraerp. You can also set AURAERP_DIR. If the launcher was downloaded separately, supply --design-dir or AURA_DESIGN_DIR pointing to the folder containing app.py. The launcher prefers Design's .venv Python and otherwise uses its own interpreter. Set AURA_DB to the existing Design database if you use a custom path. Never point it to the ERP database.
 
-The launcher also works from deploy/ when aura-design and auraerp are sibling folders. For other locations, run `python design_link.py --erp-dir "/path/to/auraerp"` or set AURAERP_DIR. Use only a trusted installation with a migrated aura.db. An explicit path takes precedence over the current folder. If port 8000 is occupied, append `--port 8001`. Keep the terminal open and visit the printed URL. Stop with Ctrl+C.
+The launcher checks the Design sign-in page at http://localhost:5050, starts Design if needed, then opens http://127.0.0.1:8000. Keep the terminal open. Ctrl+C stops ERP and only the Design process started by this launcher. Use --no-browser to skip opening the browser or --port 8001 for another ERP port. Restart the launcher if its Design process exits unexpectedly.
+
+Setting AURA_DESIGN_URL to a remote HTTPS origin or another local port leaves that service under your management. An empty value hides the shortcut. The original ERP desktop shortcut and Docker startup are unchanged.
