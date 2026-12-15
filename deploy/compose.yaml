@@ -1,0 +1,52 @@
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp:mode=1777,size=128m,noexec,nosuid"]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 80
+  healthcheck:
+    test: ["CMD","python","-c","import os,http.client as h; c=h.HTTPConnection('127.0.0.1',8000,timeout=4); c.request('GET','/login',headers={'Host':os.environ['SITE'],'X-Forwarded-Proto':'https'}); assert c.getresponse().status==200"]
+    interval: 20s
+    start_period: 10s
+    timeout: 6s
+    retries: 3
+services:
+  erp:
+    <<: *app
+    build: {context: ., target: erp}
+    networks: [erp]
+    environment:
+      SITE: "${ERP_HOST:-erp.localhost}"
+      AURA_DESIGN_URL: "https://${DESIGN_HOST:-design.localhost}:${TLS_PORT:-8443}"
+    volumes: [erpdata:/data]
+  design:
+    <<: *app
+    build: {context: ., target: design}
+    networks: [design]
+    environment: {SITE: "${DESIGN_HOST:-design.localhost}"}
+    volumes: [designdata:/data]
+  proxy:
+    build: {context: ., target: proxy}
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [edge,erp,design]
+    ports: ["${PRIVATE_IP:-127.0.0.1}:${TLS_PORT:-8443}:8443"]
+    environment:
+      NO_PROXY: "erp,design,localhost,127.0.0.1"
+      no_proxy: "erp,design,localhost,127.0.0.1"
+      ERP_HOST: "${ERP_HOST:-erp.localhost}"
+      DESIGN_HOST: "${DESIGN_HOST:-design.localhost}"
+    volumes: ["certs:/data", "config:/config"]
+volumes:
+  erpdata:
+  designdata:
+  certs:
+  config:
+networks:
+  edge:
+  erp: {internal: true}
+  design: {internal: true}

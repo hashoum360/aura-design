@@ -1,0 +1,27 @@
+{
+  admin off
+  auto_https disable_redirects
+  skip_install_trust
+}
+(private) {
+  tls internal
+  header {
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy same-origin
+    Cache-Control no-store
+    -Server
+  }
+  request_body {
+    max_size 10MB
+  }
+  reverse_proxy {args[0]}:8000 {
+    header_up X-Real-IP {remote_host}
+  }
+}
+https://{$ERP_HOST}:8443 {
+  import private erp
+}
+https://{$DESIGN_HOST}:8443 {
+  import private design
+}

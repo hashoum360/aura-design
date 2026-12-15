@@ -1,0 +1,10 @@
+services:
+  design:
+    build:
+      secrets: [ca]
+  erp:
+    build:
+      secrets: [ca]
+secrets:
+  ca:
+    file: ${BUILD_CA:?set BUILD_CA to your trusted bundle}
