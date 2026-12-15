@@ -69,3 +69,33 @@ Omit --erp-dir when the projects are sibling directories named aura-design and a
 The launcher checks the Design sign-in page at http://localhost:5050, starts Design if needed, then opens http://127.0.0.1:8000. Keep the terminal open. Ctrl+C stops ERP and only the Design process started by this launcher. Use --no-browser to skip opening the browser or --port 8001 for another ERP port. Restart the launcher if its Design process exits unexpectedly.
 
 Setting AURA_DESIGN_URL to a remote HTTPS origin or another local port leaves that service under your management. An empty value hides the shortcut. The original ERP desktop shortcut and Docker startup are unchanged.
+
+### Private background access on Linux Mint
+
+Use this instead of the interactive launcher. Both user services run Gunicorn on loopback. Tailscale Serve supplies HTTPS on ports 8443 (ERP) and 9443 (Design). Cookies are scoped to the same machine hostname across ports, so use only trusted apps on this node. Restrict access to authorized devices and users in tailnet policy before enabling. Never enable Funnel. Keep the machine awake, connected and signed into Tailscale with MagicDNS and HTTPS enabled.
+
+Back up both databases. Stop the interactive launcher. From aura-design, with the existing .venv, migrated ERP at ~/Documents/Auraerp and an initialized Design database, run
+
+```sh
+.venv/bin/python -m pip install 'gunicorn>=23,<27'
+.venv/bin/python deploy/tailscale_aura.py
+sudo loginctl enable-linger "$USER"
+tailscale serve status
+```
+
+Use AURAERP_DIR or AURA_DB for custom paths. The setup checks for occupied ports before installation. It uses sudo for Serve configuration, which may request HTTPS approval. Use the printed HTTPS URLs even on the host. If Serve configuration fails after service installation, check the status and configure only the missing routes with the commands below. Do not overwrite unrelated routes.
+
+```sh
+sudo tailscale serve --bg --https=8443 http://127.0.0.1:8001
+sudo tailscale serve --bg --https=9443 http://127.0.0.1:5050
+```
+
+Check logs with `journalctl --user -u aura-erp -u aura-design -n 40`. Restart both with `systemctl --user restart aura-erp aura-design`. Remove the two private routes before returning their local ports to other programs.
+
+```sh
+sudo tailscale serve --https=8443 off
+sudo tailscale serve --https=9443 off
+systemctl --user disable --now aura-erp aura-design
+```
+
+Lingering affects all user services. Disable it only if you enabled it solely for Aura and no longer need it. Encrypted home folders may require login after reboot.
