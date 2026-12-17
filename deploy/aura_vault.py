@@ -84,26 +84,7 @@ def restart():
         marker.unlink(missing_ok=True)
 
 
-def metabase():
-    restart()
-    pid = int(output('systemctl','--user','show','metabase','-p','MainPID','--value'))
-    require(pid > 1 and h2.stat().st_size and any(
-        f.resolve() == h2.resolve() for f in Path(f'/proc/{pid}/fd').iterdir()
-    ), 'Metabase service must own the expected H2 file')
-    marker.touch()
-    try:
-        run('systemctl','--user','stop','metabase')
-        require(output('systemctl','--user','show','metabase','-p','ActiveState','--value') == 'inactive',
-                'Metabase is not stopped')
-        require(output('systemctl','--user','show','metabase','-p','Result','--value') == 'success',
-                'Unclean stop')
-        require(subprocess.run(['fuser', h2]).returncode == 1, 'H2 still open')
-        tmp = root/'pending.h2'
-        shutil.copyfile(h2, tmp)
-        require(tmp.stat().st_size and digest(tmp) == digest(h2), 'H2 copy failed')
-        tmp.replace(root/h2.name)
-    finally:
-        restart()
+def wait_ready():
     for _ in range(60):
         try:
             with urllib.request.urlopen('http://127.0.0.1:3000/api/health', timeout=3) as r:
@@ -112,7 +93,49 @@ def metabase():
         except (OSError, ValueError):
             pass
         time.sleep(5)
-    raise RuntimeError('Check Metabase startup')
+    raise RuntimeError('Metabase did not become ready. Check journalctl --user -u metabase')
+
+
+def confirm_stopped(pid):
+    for _ in range(30):
+        raw = output('systemctl', '--user', 'show', 'metabase.service',
+                     '--property=ActiveState,Result,MainPID,ExecMainCode,ExecMainStatus,ExecMainPID')
+        state = dict(line.split('=', 1) for line in raw.splitlines())
+        if state['ActiveState'] not in ('deactivating', 'stopping'):
+            break
+        time.sleep(1)
+    print('Metabase stop:', state, flush=True)
+    normal = state['ActiveState'] == 'inactive' and state['Result'] == 'success'
+    # HotSpot can exit with 128 + SIGTERM after an explicit systemctl stop.
+    java_term = (state['ActiveState'] == 'failed' and state['Result'] == 'exit-code'
+                 and state['ExecMainCode'] == '1' and state['ExecMainStatus'] == '143'
+                 and state['ExecMainPID'] == str(pid))
+    require((normal or java_term) and state['MainPID'] == '0'
+            and not Path(f'/proc/{pid}').exists(), 'Unsafe stop, H2 backup cancelled')
+    probe = subprocess.run(['fuser', h2], capture_output=True)
+    require(probe.returncode == 1 and not probe.stdout and not probe.stderr,
+            'H2 open or fuser check failed')
+
+
+def metabase():
+    restart()
+    wait_ready()
+    pid = int(output('systemctl','--user','show','metabase','-p','MainPID','--value'))
+    require(pid > 1 and h2.stat().st_size and any(
+        f.resolve() == h2.resolve() for f in Path(f'/proc/{pid}/fd').iterdir()
+    ), 'Metabase service must own the expected H2 file')
+    marker.touch()
+    try:
+        run('systemctl','--user','stop','metabase')
+        confirm_stopped(pid)
+        tmp = root/'pending.h2'
+        shutil.copyfile(h2, tmp)
+        require(tmp.stat().st_size and digest(tmp) == digest(h2), 'H2 copy failed')
+        confirm_stopped(pid)
+        tmp.replace(root/h2.name)
+    finally:
+        restart()
+    wait_ready()
 
 
 def digest(path):
