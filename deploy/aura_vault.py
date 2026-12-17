@@ -49,7 +49,24 @@ def rest(which, *args):
     if which == 'hdd':
         dev = output('findmnt', '-n', '-o', 'SOURCE', '-M', disk)
         require(output('lsblk', '-no', 'UUID', dev) == '04107D16107D0FC2', 'Wrong disk')
-    run('restic', '--password-file', key, '-r', repos[which], *args)
+    command = ['restic', '--password-file', key, '-r', repos[which]]
+    if which != 'cloud':
+        return run(*command, *args)
+    command.extend(['-o', 'rclone.timeout=5m', *args])
+    for delay in (15, 60, None):
+        result = subprocess.run(command, stderr=subprocess.PIPE, text=True, errors='replace')
+        if result.stderr:
+            print(result.stderr, file=sys.stderr, end='', flush=True)
+        if result.returncode == 0:
+            return
+        # Retry only the initial handshake, never a partially completed backup.
+        if delay is None or not any(
+            'unable to open repository' in line and 'error talking HTTP to rclone' in line
+            and 'context deadline exceeded' in line for line in result.stderr.splitlines()
+        ):
+            result.check_returncode()
+        print(f'Cloud connection timed out. Retrying in {delay}s', flush=True)
+        time.sleep(delay)
 
 
 def check(path):
