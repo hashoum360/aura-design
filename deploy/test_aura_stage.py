@@ -36,3 +36,31 @@ class TestStage(unittest.TestCase):
     def test_changed_upstream(self):
         with self.assertRaises(RuntimeError):
             stage(self.root/'ref',self.src.as_uri(),'0'*40)
+
+    def test_home_repo(self):
+        from aura_stage import workspace,home_index
+        from unittest.mock import patch
+        from io import StringIO
+        home = self.src
+        file = home/'.config/aura-watch/telegram.json'
+        file.parent.mkdir(parents=True)
+        file.write_text('hidden-value')
+        git(home,'add','.config/aura-watch/telegram.json')
+        before = (home/'.git/index').read_bytes()
+        with patch('sys.stdout',new_callable=StringIO) as out:
+            home_index(home)
+        self.assertNotIn('hidden-value',out.getvalue())
+        self.assertIn('sensitive patterns: 1',out.getvalue())
+        self.assertEqual(before,(home/'.git/index').read_bytes())
+        tmp = workspace(home,self.root)
+        self.assertFalse(tmp.is_relative_to(home))
+        self.assertEqual(tmp.stat().st_mode & 0o777,0o700)
+        stage(tmp/'ref',self.src.as_uri(),self.rev)
+        self.assertEqual(before,(home/'.git/index').read_bytes())
+
+    def test_reject_nested_tmp(self):
+        from aura_stage import workspace
+        with self.assertRaises(SystemExit):
+            workspace(self.src,self.src)
+        with self.assertRaises(SystemExit):
+            workspace(self.root/'elsewhere',self.src)

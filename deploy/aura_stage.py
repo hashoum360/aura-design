@@ -69,6 +69,30 @@ def stage(folder,source,revision):
             raise RuntimeError('Runtime file in reference checkout')
 
 
+def workspace(home, parent=Path('/tmp')):
+    parent = parent.resolve()
+    if parent.is_relative_to(home.resolve()) or git(parent,'rev-parse','--show-toplevel',optional=True):
+        raise SystemExit('Unsafe temporary directory. No checkouts created.')
+    return Path(tempfile.mkdtemp(prefix='AuraStage-', dir=parent))
+
+
+def home_index(home):
+    if not git(home,'rev-parse','--show-toplevel',optional=True):
+        return
+    print('Home Git remotes configured:',bool(git(home,'remote')))
+    paths = ('Documents/aura-design','Documents/Auraerp','Documents/AuraData',
+             'AuraBackups','AuraERP-Backups','Metabase','.config/aura-backup',
+             '.config/aura-watch','.config/rclone','.ssh')
+    for item in paths:
+        tracked = git(home,'ls-files','-z','--',item).split(chr(0))
+        tracked = [x for x in tracked if x]
+        sensitive = sum(x.endswith(('.db','.db-wal','.sqlite','.sqlite3','.mv.db','.env',
+                                    'telegram.json','restic-password','rclone.conf')) for x in tracked)
+        if tracked:
+            print('Home index:',item,'tracked:',len(tracked),'sensitive patterns:',sensitive)
+    print('Home index audit complete (current index only, not remote history).')
+
+
 def main():
     os.umask(0o077)
     home = Path.home()
@@ -85,9 +109,8 @@ def main():
         print('Backup outside ERP:',not Path(dst).resolve().is_relative_to(apps['auraerp'].resolve()))
     except (OSError,ValueError,TypeError):
         print('Check scheduled ERP paths.json')
-    if git(home,'rev-parse','--show-toplevel',optional=True):
-        raise SystemExit('Home is inside Git. Staging skipped to protect local files.')
-    root = Path(tempfile.mkdtemp(prefix='AuraStage-',dir=home))
+    home_index(home)
+    root = workspace(home)
     print('Private comparison directory:',root,flush=True)
     report = {}
     for repo,live in apps.items():
