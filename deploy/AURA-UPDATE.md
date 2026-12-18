@@ -35,3 +35,9 @@ scripts, security.py, database artifacts, schema migrations and upstream
 deletions require review. Do not use git pull, checkout or reset in these
 live trees. The updater records releases outside Git and does not push.
 Watch and Vault scripts remain separately managed.
+
+Use `aura-update sync` after reviewing a metadata-only change. It checks both
+main branches again and records revisions only if neither app needs runtime
+edits. It keeps the rollback pointer and never restarts services. The root
+.gitignore must already match upstream exactly when changed. Missing,
+different or linked files require manual review. Check remains read-only.

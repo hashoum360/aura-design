@@ -128,6 +128,13 @@ def plan(name,base,repo):
             continue
         if name=='erp' and path in ('aura.db','aura-desktop.log') and path not in new:
             continue
+        if path == '.gitignore':
+            require(path in new and new[path][:2] == ('100644','blob'),
+                    'Review .gitignore deletion or mode change manually')
+            require(filedata(live/path) == git(repo,'cat-file','blob',new[path][2]),
+                    'Local .gitignore missing or different. Review manually.')
+            print(name, '.gitignore matches, preserved')
+            continue
         print(name,repr(path))
         p=checked(live,path)
         require(path in new,'Deletion needs manual review')
@@ -325,7 +332,7 @@ def execute(action,send):
             for n,edits in changes.items():
                 print('Rollback',n,list(edits))
         else:
-            for n in APPS if action in ('check','all') else [action]:
+            for n in APPS if action in ('check','all','sync') else [action]:
                 guard(n)
                 ref=Path(tmp)/n
                 url='git@github.com:hashoum360/'+APPS[n][3]+'.git'
@@ -334,6 +341,12 @@ def execute(action,send):
                 if edits:
                     changes[n]=edits
         if action=='check':
+            return
+        if action=='sync':
+            require(not changes, 'Runtime edits pending. No revision recorded.')
+            if versions != previous['versions']:
+                save(ROOT/STATE, dict(previous, versions=versions))
+            print('Revisions verified. No application files changed.')
             return
         if not changes:
             print('No application updates')
@@ -356,7 +369,7 @@ def execute(action,send):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=['status','check','erp','design','all','rollback'])
+    parser.add_argument('action',choices=['status','check','sync','erp','design','all','rollback'])
     parser.add_argument('--notify',action='store_true')
     args=parser.parse_args()
     os.umask(0o077)

@@ -90,3 +90,36 @@ class UpdateTests(TestCase):
         with patch.object(a.urllib.request,'urlopen') as remote:
             a.notify('test')
             remote.assert_not_called()
+
+class MetadataTests(TestCase):
+    def test_ignore_read_only(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(a,'local',return_value=(Path(d),None)), patch.object(a,'git',return_value=b'expected'), patch.object(a,'tree') as tree:
+            entry={'.gitignore':('100644','blob','oid')}
+            tree.side_effect=[{},entry]*4
+            p=Path(d)/'.gitignore'
+            with self.assertRaises(RuntimeError):
+                a.plan('erp','old',d)
+            p.write_bytes(b'custom')
+            with self.assertRaises(RuntimeError):
+                a.plan('erp','old',d)
+            self.assertEqual(p.read_bytes(),b'custom')
+            p.write_bytes(b'expected')
+            self.assertEqual(a.plan('erp','old',d)[1],{})
+            p.rename(Path(d)/'target')
+            p.symlink_to('target')
+            with self.assertRaises(RuntimeError):
+                a.plan('erp','old',d)
+
+    def test_sync_only_without_edits(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(a,'ROOT',Path(d)), patch.object(a,'guard'), patch.object(a,'git'), patch.object(a,'plan') as plan:
+            initial=dict(a.state(),last='prior')
+            a.save(a.ROOT/a.STATE,initial)
+            plan.return_value=('new',{'VERSION':(b'x',b'y')})
+            with self.assertRaises(RuntimeError):
+                a.execute('sync',False)
+            self.assertEqual(a.state(),initial)
+            plan.return_value=('new',{})
+            a.execute('check',False)
+            self.assertEqual(a.state(),initial)
+            a.execute('sync',False)
+            self.assertEqual(a.state(),dict(versions={'erp':'new','design':'new'},last='prior'))
