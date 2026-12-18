@@ -81,3 +81,19 @@ class CloudMode(unittest.TestCase):
         calls=vault.rest.call_args_list
         self.assertEqual(calls[0].args,('cloud','check'))
         self.assertEqual(calls[1].args[:3],('cloud','forget','--dry-run'))
+
+    def test_probe_requires_identification(self):
+        import ssd_probe
+        from types import SimpleNamespace
+        def smart(args, **kwargs):
+            self.assertEqual(args[-1], '/dev/sda')
+            self.assertIn('-i', args)
+            data = dict(model_name='CT480BX500SSD1',smart_status={'passed':True},
+                        ata_smart_attributes={'table':[dict(id=i,raw={'value':v})
+                            for i,v in [(5,0),(187,0),(197,0),(198,0),(194,25)]]})
+            return SimpleNamespace(stdout=json.dumps(data),returncode=0)
+        with patch('subprocess.check_output', side_effect=['/dev/sda3','sda']), patch('subprocess.run',smart):
+            self.assertTrue(all(ssd_probe.probe().values()))
+        for data in [{},{'model_name':'WDC'}]:
+            with self.assertRaisesRegex(ValueError,'model'):
+                ssd_probe.assess(data,0)

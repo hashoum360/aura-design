@@ -28,7 +28,10 @@ sudo install -d -m 755 /usr/local/lib/aura-ssd
 sudo install -m 644 ssd_probe.py /usr/local/lib/aura-ssd/probe.py
 sudo install -m 644 aura-ssd.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl start aura-ssd.service
+if ! sudo systemctl start aura-ssd.service; then
+    sudo journalctl -u aura-ssd.service -n 18 --no-pager -o cat
+    exit 1
+fi
 cat /run/aura-ssd/status
 echo
 sudo systemctl enable --now aura-ssd.timer
