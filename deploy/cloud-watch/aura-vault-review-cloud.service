@@ -1,0 +1,8 @@
+[Unit]
+Description=Restic cloud consistency and retention preview
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/.config/aura-watch/review_cloud.py
+TimeoutStartSec=45min
+UMask=0077
+NoNewPrivileges=yes

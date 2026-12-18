@@ -1,0 +1,12 @@
+[Unit]
+Description=Aura system SSD health
+[Service]
+Type=oneshot
+RuntimeDirectory=aura-ssd
+RuntimeDirectoryPreserve=yes
+RuntimeDirectoryMode=0755
+ExecStart=/usr/bin/python3 -I /usr/local/lib/aura-ssd/probe.py
+ProtectHome=yes
+ProtectSystem=strict
+NoNewPrivileges=yes
+TimeoutStartSec=45
