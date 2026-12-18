@@ -1,0 +1,8 @@
+[Unit]
+Description=Aura Watch GitHub version check
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.config/aura-watch/aura_versions.py --notify
+NoNewPrivileges=yes
+UMask=0077
+TimeoutStartSec=10min
